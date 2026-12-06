@@ -567,7 +567,8 @@ OfertaTienda? ofertaVtex(Tienda t, Map<String, dynamic> p) {
     if (precio == null) continue;
     final l1 = _centavos(of['ListPrice']) ?? 0;
     final l2 = _centavos(of['PriceWithoutDiscount']) ?? 0;
-    final lista = l1 > l2 ? l1 : l2;
+    var lista = l1 > l2 ? l1 : l2;
+    if (lista > precio * 3) lista = 0; // "antes" de relleno de algunas tiendas: no se muestra
     final cuotas = leerListaMapas(of['Installments']);
     final sinInteres = cuotas.where(
       (c) => leerDouble(c['InterestRate']) == 0 && (leerInt(c['NumberOfInstallments']) ?? 1) > 1,

@@ -1,7 +1,10 @@
 -- =====================================================================
--- Gangas más prudentes: el descuento real de Precios Claros se mide contra el mejor precio
--- efectivo de las otras cadenas (no contra su precio de lista) y se descartan las comparaciones
--- en las que el precio de lista de la propia cadena ya es sospechosamente bajo.
+-- Gangas más prudentes:
+-- * Precios Claros: el descuento real se mide contra el mejor precio efectivo de al menos tres
+--   cadenas más (no contra su precio de lista) y se descartan las comparaciones en las que el precio
+--   de lista de la propia cadena ya es sospechosamente bajo (otro producto con el mismo código).
+-- * Tiendas online: contra al menos dos tiendas más con el mismo código, o contra su propio precio
+--   del último mes. "Mejor precio" solo si se comparó con dos tiendas o más.
 -- =====================================================================
 
 create or replace function ingesta.calcular_gangas(p_fecha date default current_date)
@@ -57,22 +60,22 @@ begin
     ) ro
    where n.n_sucursales >= 5 and n.precio_min > 0;
 
-  -- B) Tiendas online: contra otras tiendas con el mismo código de barras (online u oficiales)
-  --    y contra la mediana del propio precio de los últimos 30 días.
+  -- B) Tiendas online: contra la mediana de al menos DOS otras tiendas online con el mismo código de
+  --    barras y contra la mediana del propio precio de los últimos 30 días. No se compara contra
+  --    precios de lista de Precios Claros (suelen ser de la misma cadena y no reflejan promociones).
   insert into _cand
   select 'online', o.ean, o.producto_id, o.tienda_id, o.sku, o.rubro, o.precio,
-         least(r.otras_online, r.oficial, r.historia),
-         case when r.historia is not null and r.historia <= coalesce(least(r.otras_online, r.oficial), r.historia)
+         least(r.otras_online, r.historia),
+         case when r.historia is not null and (r.otras_online is null or r.historia <= r.otras_online)
               then 'historial' else 'otras_tiendas' end,
          null, null, null, o.precio_lista, r.n_tiendas, null, o.cuotas_sin_interes,
          coalesce(cardinality(o.descuentos), 0) > 0
     from public.ofertas_online o
     left join lateral (
       select
-        (select (percentile_cont(0.5) within group (order by o2.precio))::integer
+        (select case when count(distinct o2.tienda_id) >= 2
+                     then (percentile_cont(0.5) within group (order by o2.precio))::integer end
            from public.ofertas_online o2 where o2.ean = o.ean and o2.tienda_id <> o.tienda_id) as otras_online,
-        (select n.precio_mediana from public.precios_nacional n
-          where n.producto_id = o.producto_id and n.n_comercios >= 2) as oficial,
         (select (percentile_cont(0.5) within group (order by h.precio))::integer
            from public.historial_online h
           where h.tienda_id = o.tienda_id and h.sku = o.sku and h.fecha < o.fecha and h.fecha >= o.fecha - 30
@@ -118,7 +121,7 @@ begin
      set mejor_del_rubro = true
     from (select distinct on (g2.rubro) g2.rubro, g2.posicion
             from public.gangas g2
-           where g2.base = 'otras_tiendas' and coalesce(g2.n_comercios, 0) >= 2
+           where g2.base = 'otras_tiendas' and coalesce(g2.n_comercios, 0) >= 3
            order by g2.rubro, g2.descuento_real desc, g2.posicion) m
    where g.rubro = m.rubro and g.posicion = m.posicion;
 
@@ -145,3 +148,23 @@ begin
 end;
 $$;
 
+-- Ropa: "zapatilla" también es una zapatilla eléctrica y "bikini" aparece en cremas depilatorias.
+update public.categoria_reglas
+   set patron = '^(?!.*\m(platos?|vasos?|tazas?|jarras?|bowls?|percha\w*|esponja\w*|limpia\w*|cepillo\w*|pomada|betun|guantes?|bolsas?|para calzado|depilat\w*|cera|tomas|prolongador\w*|alargue\w*|electric\w*|\d+ ?mts?)\M).*\m(remeras?|camisetas?|pantalon\w*|jeans?|joggers?|camperas?|camperon\w*|buzos?|camisas?|vestidos?|polleras?|zapatillas?|zapatos?|calzado\w*|ojotas?|medias|soquetes?|boxer\w*|calzoncillo\w*|bombacha\w*|corpi\w+|pijamas?|shorts?|musculosas?|calzas?|leggings?|babucha\w*|chombas?|sweaters?|sueter\w*|bermudas?|chalecos?|bufandas?|sandalias?|botines|pantuflas?|mallas? de bano|bikinis?|ropa interior)\M'
+ where categoria_id = 23 and prioridad = 4;
+
+update public.productos p
+   set categoria_id = r.categoria_id
+  from (
+    select distinct on (p2.id) p2.id, cr.categoria_id
+      from public.productos p2
+      join public.categoria_reglas cr on p2.busqueda ~ cr.patron
+     where p2.categoria_id = 23
+     order by p2.id, cr.prioridad, cr.id
+  ) r
+ where p.id = r.id and p.categoria_id is distinct from r.categoria_id;
+
+update public.productos p
+   set categoria_id = null
+ where p.categoria_id = 23
+   and not exists (select 1 from public.categoria_reglas cr where cr.categoria_id = 23 and p.busqueda ~ cr.patron);

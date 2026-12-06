@@ -119,9 +119,11 @@ def item_vtex(p: dict, dom: str) -> dict | None:
             continue
         of = sel.get("commertialOffer") or {}
         precio = centavos(of.get("Price"))
-        if not precio:
+        if not precio or precio >= 2_000_000_000:
             continue
         lista = max(centavos(of.get("ListPrice")) or 0, centavos(of.get("PriceWithoutDiscount")) or 0)
+        if lista > precio * 3:  # algunas tiendas cargan un "antes" de relleno: no se usa
+            lista = 0
         cuotas = [c for c in (of.get("Installments") or [])
                   if c.get("InterestRate") == 0 and (c.get("NumberOfInstallments") or 1) > 1]
         max_csi = max((c["NumberOfInstallments"] for c in cuotas), default=None)
@@ -177,8 +179,10 @@ def magento(s: requests.Session, dom: str, q: str) -> list[dict]:
         pr = ((it.get("price_range") or {}).get("minimum_price") or {})
         precio = centavos((pr.get("final_price") or {}).get("value"))
         lista = centavos((pr.get("regular_price") or {}).get("value"))
-        if not precio or not it.get("url_key"):
+        if not precio or precio >= 2_000_000_000 or not it.get("url_key"):
             continue
+        if lista and lista > precio * 3:
+            lista = None
         img = (it.get("small_image") or {}).get("url")
         out.append({"sku": str(it.get("sku")), "ean": None, "nombre": (it.get("name") or "").replace("&quot;", '"'),
                     "marca": None, "imagen_url": img if img and img.startswith("https://") else None,
@@ -195,8 +199,10 @@ def shopify(s: requests.Session, dom: str, q: str) -> list[dict]:
     out = []
     for p in (((r.json() or {}).get("resources") or {}).get("results") or {}).get("products") or []:
         precio, lista = centavos(p.get("price")), centavos(p.get("compare_at_price_max"))
-        if not precio or not p.get("available", True):
+        if not precio or precio >= 2_000_000_000 or not p.get("available", True):
             continue
+        if lista and lista > precio * 3:
+            lista = None
         url = p.get("url") or ""
         out.append({"sku": str(p.get("id")), "ean": None, "nombre": p.get("title") or "", "marca": p.get("vendor"),
                     "imagen_url": p.get("image") if str(p.get("image") or "").startswith("https://") else None,
