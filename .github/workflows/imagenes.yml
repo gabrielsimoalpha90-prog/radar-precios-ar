@@ -1,0 +1,48 @@
+# Fotos de productos desde Open Food Facts (una vez por día, de a 800 productos).
+name: imagenes
+
+on:
+  schedule:
+    - cron: '37 23 * * *'   # 20:37 en Argentina, después de la carga de precios
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: imagenes
+  cancel-in-progress: false
+
+env:
+  SUPABASE_URL: https://estcvpmrqingzmuztbfq.supabase.co
+
+jobs:
+  fotos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: ingest/requirements.txt
+
+      - name: Dependencias
+        run: pip install -r ingest/requirements.txt
+
+      - name: Credencial temporal de la base (bóveda)
+        run: |
+          set -euo pipefail
+          OIDC=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=radar-precios-ar-supabase" | jq -r .value)
+          PW=$(curl -sS -X POST "$SUPABASE_URL/functions/v1/boveda" -H "x-github-oidc: $OIDC" \
+            -H "Content-Type: application/json" -d '{"accion":"credencial_ingesta"}' | jq -r '.password // empty')
+          if [ -z "$PW" ]; then echo "La bóveda no entregó la credencial"; exit 1; fi
+          echo "::add-mask::$PW"
+          echo "PGPASSWORD=$PW" >> "$GITHUB_ENV"
+
+      - name: Buscar fotos
+        run: python ingest/imagenes.py

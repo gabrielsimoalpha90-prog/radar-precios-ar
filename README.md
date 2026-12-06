@@ -1,5 +1,86 @@
 # Radar de Precios AR
 
-Encontrá. Compará. Ahorrá.
+**Encontrá. Compará. Ahorrá.**
 
-(En construcción)
+App gratuita para comparar precios de supermercados en Argentina con datos oficiales y verificables.
+Muestra el precio en las sucursales cercanas (5 a 100 km) o el más bajo del país, arma la lista del súper y
+calcula en qué comercio conviene comprar todo junto.
+
+## Cómo instalarla
+
+- **Android:** en la pestaña *Releases* del repo está la última versión. Bajá `RadarDePrecios-X.Y.Z.apk`
+  desde el teléfono y abrilo (Android pide permitir "instalar apps desconocidas" la primera vez).
+  Cada versión nueva se instala encima de la anterior, sin perder favoritos ni listas.
+- **Google Play:** el archivo `.aab` de cada release es el que se sube a Play Console.
+- **iPhone:** el workflow `ios` (manual) genera un `.ipa` sin firmar para instalar con AltStore o Sideloadly.
+
+## De dónde salen los datos
+
+| Fuente | Uso | Estado |
+|---|---|---|
+| [Precios Claros – Base SEPA](https://datos.produccion.gob.ar/dataset/sepa-precios) (CC BY 4.0) | Precios diarios por sucursal de ~30 cadenas | Activa, se carga todos los días |
+| [API Georef](https://apis.datos.gob.ar/georef) | Buscar localidades a mano | Activa |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright) | Mapa de sucursales | Activa |
+| [Open Food Facts](https://world.openfoodfacts.org) | Fotos de productos por código EAN | Activa (desde la app) |
+| Mercado Libre (API oficial) | Precios online | Falta registrar la aplicación (OAuth) |
+| Frávega, Musimundo, Cetrogar, Naldo, Easy | Electro y hogar | Falta un feed autorizado (convenio o afiliados) |
+
+Nunca se inventan precios: lo que no tiene fuente queda marcado como pendiente. Cada precio muestra su
+fuente y fecha, y los de referencia de cadena (sucursales sin precio propio) se identifican como tales.
+
+## Arquitectura
+
+```
+GitHub Actions (cron)            Supabase (plan gratuito)                App Flutter
+┌──────────────────────┐  OIDC   ┌───────────────────────────────┐ RPC   ┌───────────────┐
+│ sepa-ingesta.yml     │───────▶ │ Edge Function `boveda`        │       │ Android / iOS │
+│  ingest/sepa.py      │         │ PostgreSQL + RLS              │◀──────│ Riverpod      │
+│  (DuckDB)            │──COPY──▶│  staging → aplicar_snapshot() │       │ OSM, escáner  │
+└──────────────────────┘         └───────────────────────────────┘       └───────────────┘
+```
+
+- **Sin secretos en GitHub.** Cada workflow presenta su token OIDC a la Edge Function `boveda`, que verifica
+  repo, rama y archivo del workflow. La ingesta recibe una contraseña nueva para el rol `sepa_ingestor` en cada
+  corrida; la compilación de Android recibe la clave de firma (creada en la primera compilación).
+- **Ingesta** (`ingest/sepa.py`): baja el archivo diario más reciente, se queda con productos con EAN válido,
+  clasifica las promos (directa, 2x1/2da unidad, por cantidad, con medio de pago), descarta precios inverosímiles,
+  corrige provincias que no coinciden con las coordenadas y calcula precio por sucursal (Córdoba), por cadena,
+  nacional e historial. La carga es atómica: si algo falla, quedan los datos del día anterior.
+- **Tamaño de la base:** ~190 MB de 500 MB. Los topes `MAX_FILAS_DETALLE` y `MAX_FILAS_CADENA` evitan pasarse.
+  El historial se guarda 400 días (tabla `config`).
+
+## Estructura
+
+```
+app/                      App Flutter (Android e iOS)
+  lib/features/…          Pantallas
+  test/                   Pruebas (incluye flujo completo con datos reales)
+ingest/sepa.py            Ingesta diaria SEPA
+supabase/migrations/      Esquema, seguridad (RLS), funciones, ingesta, semillas, bóveda, categorías
+supabase/functions/boveda Edge Function de credenciales
+.github/workflows/        sepa-ingesta (2 veces por día), android (en cada cambio de app/), ios (manual)
+```
+
+## Pendientes que necesitan una decisión o una cuenta
+
+1. **Inicio de sesión por email (opcional):** en Supabase › Authentication › URL Configuration agregar
+   `ar.com.radardeprecios.app://login-callback`, y en la plantilla *Magic Link* incluir `{{ .Token }}` para que
+   llegue el código. Sin esto la app funciona igual: todo se guarda en el teléfono.
+2. **Alertas en el servidor y notificaciones push:** habilitar *Anonymous sign-ins* en Supabase y crear un
+   proyecto de Firebase (Cloud Messaging); sus datos van en `app/env/prod.json` (ver `app/env/example.json`).
+   Mientras tanto, las alertas se revisan cada vez que se abre la app.
+3. **Mercado Libre y tiendas de electro:** registrar la app en Mercado Libre Developers y conseguir feeds autorizados.
+4. **Google Play:** cuenta de desarrollador, ficha de la tienda, política de privacidad y subir el `.aab`.
+5. **Más provincias con precio por sucursal:** agregar códigos en `config.provincias_detalle` (ej. `["AR-X","AR-C"]`),
+   cuidando el tamaño de la base.
+
+## Desarrollo
+
+```bash
+cd app
+flutter pub get
+flutter analyze && flutter test
+flutter run --dart-define-from-file=env/prod.json
+```
+
+Ingesta local sin tocar la base: `python ingest/sepa.py --archivo sepa.zip --fecha AAAA-MM-DD --sin-carga`.
