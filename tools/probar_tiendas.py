@@ -115,26 +115,6 @@ def probar_woo(dom):
     return {"api": "woo_store", "estado": err or (r.status_code if r is not None else None)}
 
 
-def probar_doofinder(html):
-    """Buscador Doofinder que la propia web usa desde el navegador (clave pública = hashid).
-    Se prueba sin Origin/Referer: si el buscador exige el dominio de la tienda, no sirve."""
-    m = re.search(r"//([a-z0-9]+)-config\.doofinder\.com/2\.x/([0-9a-f-]{36})\.js", html)
-    if not m:
-        return None
-    zona, hashid = m.groups()
-    for url in (f"https://{zona}-search.doofinder.com/6/{hashid}/_search?query={quote(Q)}&rpp=2",
-                f"https://{zona}-search.doofinder.com/5/search?hashid={hashid}&query={quote(Q)}&rpp=2"):
-        r, ms, err = pedir(url)
-        if es_json(r) and r.json().get("results"):
-            x = r.json()["results"][0]
-            return {"api": "doofinder", "host": url.split("?")[0], "ms": ms, "n": r.json().get("total"),
-                    "ejemplo": {k: (str(v)[:60] if isinstance(v, str) else v) for k, v in x.items()
-                                if k in ("title", "price", "sale_price", "link", "image_link", "brand", "id", "gtin",
-                                         "ean", "best_price", "cuotas", "installments")}}
-        probar_doofinder.ultimo = f"doofinder:{err or (r.status_code if r is not None else None)} {(r.text[:80] if r is not None else '')}"
-    return None
-
-
 def probar(dom):
     out = {"dominio": dom}
     r, ms, err = pedir(f"https://{dom}/")
@@ -160,12 +140,6 @@ def probar(dom):
             out["resultado"] = res
             return out
         intentos.append(getattr(probar_vtex, "ultimo", "vtex:?"))
-    res = probar_doofinder(html)
-    if res:
-        out["resultado"] = res
-        return out
-    if "doofinder" in html:
-        intentos.append(getattr(probar_doofinder, "ultimo", "doofinder:?"))
     for nombre, fn in [("magento", probar_magento), ("shopify", probar_shopify), ("woocommerce", probar_woo)]:
         if nombre in plataformas or not plataformas:
             res = fn(host)
