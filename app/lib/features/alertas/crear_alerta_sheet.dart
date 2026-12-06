@@ -12,7 +12,8 @@ Future<void> mostrarCrearAlerta(BuildContext context, ProductoResumen producto, 
     isScrollControlled: true,
     showDragHandle: true,
     useSafeArea: true,
-    builder: (_) => _CrearAlerta(producto: producto, precioActual: precioActual ?? producto.cercaPrecio ?? producto.precioMin),
+    builder: (_) =>
+        _CrearAlerta(producto: producto, precioActual: precioActual ?? producto.cercaPrecio ?? producto.precioMin),
   );
 }
 
@@ -80,11 +81,15 @@ class _CrearAlertaState extends ConsumerState<_CrearAlerta> {
     if (!mounted) return;
     Navigator.of(context).pop();
     final push = ref.read(pushProvider);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(push.disponible
-          ? 'Alerta creada. Te vamos a avisar cuando se cumpla.'
-          : 'Alerta creada. La revisamos cada vez que abrís la app (Cuenta › Mis alertas).'),
-    ));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          push.disponible
+              ? 'Alerta creada. Te vamos a avisar cuando se cumpla.'
+              : 'Alerta creada. La revisamos cada vez que abrís la app (Cuenta › Mis alertas).',
+        ),
+      ),
+    );
   }
 
   @override
@@ -114,7 +119,11 @@ class _CrearAlertaState extends ConsumerState<_CrearAlerta> {
               segments: const [
                 ButtonSegment(value: TipoAlerta.precioObjetivo, label: Text('Precio'), icon: Icon(Icons.flag_outlined)),
                 ButtonSegment(value: TipoAlerta.baja, label: Text('Baja %'), icon: Icon(Icons.trending_down)),
-                ButtonSegment(value: TipoAlerta.minimoHistorico, label: Text('Mínimo'), icon: Icon(Icons.vertical_align_bottom)),
+                ButtonSegment(
+                  value: TipoAlerta.minimoHistorico,
+                  label: Text('Mínimo'),
+                  icon: Icon(Icons.vertical_align_bottom),
+                ),
               ],
               selected: {_tipo},
               onSelectionChanged: (s) => setState(() => _tipo = s.first),
@@ -122,32 +131,32 @@ class _CrearAlertaState extends ConsumerState<_CrearAlerta> {
             const SizedBox(height: 16),
             switch (_tipo) {
               TipoAlerta.precioObjetivo => TextField(
-                  controller: _precio,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: InputDecoration(
-                    labelText: 'Avisarme cuando cueste hasta',
-                    prefixText: r'$ ',
-                    errorText: _error,
-                  ),
+                controller: _precio,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(
+                  labelText: 'Avisarme cuando cueste hasta',
+                  prefixText: r'$ ',
+                  errorText: _error,
                 ),
+              ),
               TipoAlerta.baja => Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Avisarme si baja ${_porcentaje.round()} % o más', style: t.bodyLarge),
-                    Slider(
-                      value: _porcentaje,
-                      min: 5,
-                      max: 50,
-                      divisions: 9,
-                      label: '${_porcentaje.round()} %',
-                      onChanged: (v) => setState(() => _porcentaje = v),
-                    ),
-                  ],
-                ),
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Avisarme si baja ${_porcentaje.round()} % o más', style: t.bodyLarge),
+                  Slider(
+                    value: _porcentaje,
+                    min: 5,
+                    max: 50,
+                    divisions: 9,
+                    label: '${_porcentaje.round()} %',
+                    onChanged: (v) => setState(() => _porcentaje = v),
+                  ),
+                ],
+              ),
               TipoAlerta.minimoHistorico => Text(
-                  'Te avisamos cuando el precio quede por debajo del mínimo de los últimos 90 días.',
-                  style: t.bodyLarge,
-                ),
+                'Te avisamos cuando el precio quede por debajo del mínimo de los últimos 90 días.',
+                style: t.bodyLarge,
+              ),
             },
             const SizedBox(height: 8),
             SwitchListTile(
@@ -155,7 +164,9 @@ class _CrearAlertaState extends ConsumerState<_CrearAlerta> {
               value: _soloCerca && u.disponible,
               onChanged: u.disponible ? (v) => setState(() => _soloCerca = v) : null,
               title: const Text('Solo comercios cerca'),
-              subtitle: Text(u.disponible ? '${u.descripcion} · $radio km' : 'Elegí tu ubicación para usar esta opción'),
+              subtitle: Text(
+                u.disponible ? '${u.descripcion} · $radio km' : 'Elegí tu ubicación para usar esta opción',
+              ),
             ),
             const SizedBox(height: 12),
             SizedBox(

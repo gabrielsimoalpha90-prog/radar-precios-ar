@@ -45,10 +45,7 @@ class ServicioUbicacion {
       }
       try {
         final pos = await Geolocator.getCurrentPosition(
-          locationSettings: const LocationSettings(
-            accuracy: LocationAccuracy.medium,
-            timeLimit: Duration(seconds: 15),
-          ),
+          locationSettings: const LocationSettings(accuracy: LocationAccuracy.medium, timeLimit: Duration(seconds: 15)),
         );
         return GpsOk(pos.latitude, pos.longitude);
       } catch (_) {

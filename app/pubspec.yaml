@@ -3,7 +3,7 @@ description: "Radar de Precios AR — Encontrá. Compará. Ahorrá."
 publish_to: 'none'
 
 # versionName+versionCode (Android) / CFBundleShortVersionString+CFBundleVersion (iOS)
-version: 1.0.0+1
+version: 1.1.0+2
 
 environment:
   sdk: ^3.9.0
@@ -52,3 +52,20 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/
+
+  # Inter (SIL Open Font License, ver assets/fonts/Inter-LICENSE.txt): en Android reemplaza a
+  # San Francisco, que Apple solo permite en sus equipos. En iPhone se usa la letra del sistema.
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf
+        - asset: assets/fonts/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Inter-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Inter-ExtraBold.ttf
+          weight: 800
+        - asset: assets/fonts/Inter-Black.ttf
+          weight: 900

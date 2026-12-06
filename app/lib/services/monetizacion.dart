@@ -47,8 +47,6 @@ class EnlacesCompra {
   }
 
   /// Cómo llegar: abre la app de mapas del teléfono con la ruta hasta el comercio.
-  static Uri comoLlegar(double lat, double lng) => Uri.https('www.google.com', '/maps/dir/', {
-        'api': '1',
-        'destination': '$lat,$lng',
-      });
+  static Uri comoLlegar(double lat, double lng) =>
+      Uri.https('www.google.com', '/maps/dir/', {'api': '1', 'destination': '$lat,$lng'});
 }

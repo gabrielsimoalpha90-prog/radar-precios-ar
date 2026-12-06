@@ -29,10 +29,7 @@ Future<void> main() async {
     }
   }
 
-  runApp(ProviderScope(
-    overrides: [almacenProvider.overrideWithValue(AlmacenLocal(prefs))],
-    child: const RadarApp(),
-  ));
+  runApp(ProviderScope(overrides: [almacenProvider.overrideWithValue(AlmacenLocal(prefs))], child: const RadarApp()));
 }
 
 class RadarApp extends ConsumerStatefulWidget {

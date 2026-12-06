@@ -41,89 +41,93 @@ class AlertasScreen extends ConsumerWidget {
                       ),
                     ),
                   for (final a in alertas)
-                    Builder(builder: (context) {
-                      final estado = estados.valueOrNull?.where((e) => e.alerta.id == a.id).firstOrNull;
-                      final mejor = estado?.mejor;
-                      return Card(
-                        margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(18),
-                          onTap: () => abrirProducto(context, a.producto),
-                          child: Padding(
-                            padding: const EdgeInsets.all(14),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    ImagenProducto(url: a.producto.imagenUrl, tamano: 48),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(a.producto.nombre,
+                    Builder(
+                      builder: (context) {
+                        final estado = estados.valueOrNull?.where((e) => e.alerta.id == a.id).firstOrNull;
+                        final mejor = estado?.mejor;
+                        return Card(
+                          margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(18),
+                            onTap: () => abrirProducto(context, a.producto),
+                            child: Padding(
+                              padding: const EdgeInsets.all(14),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      ImagenProducto(url: a.producto.imagenUrl, tamano: 48),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              a.producto.nombre,
                                               maxLines: 2,
                                               overflow: TextOverflow.ellipsis,
-                                              style: t.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            a.tipo.name == 'precioObjetivo' && a.precioObjetivo != null
-                                                ? 'Avisar hasta ${Formato.pesos(a.precioObjetivo)}'
-                                                : a.descripcion,
-                                            style: t.bodySmall,
-                                          ),
-                                          if (a.radioKm != null)
-                                            Text('Comercios a ${a.radioKm} km', style: t.bodySmall),
-                                        ],
-                                      ),
-                                    ),
-                                    Switch(
-                                      value: a.activa,
-                                      onChanged: (_) => ref.read(alertasProvider.notifier).alternar(a.id),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 8),
-                                Row(
-                                  children: [
-                                    if (estados.isLoading)
-                                      const Text('Revisando precios…')
-                                    else if (mejor == null)
-                                      const Text('Sin precio disponible por ahora')
-                                    else ...[
-                                      Icon(
-                                        estado!.cumplida ? Icons.check_circle : Icons.schedule,
-                                        size: 18,
-                                        color: estado.cumplida ? RadarColors.ahorro : null,
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Expanded(
-                                        child: Text(
-                                          '${estado.cumplida ? '¡Se cumplió! ' : 'Hoy: '}${Formato.pesos(mejor.precio)}'
-                                          '${mejor.comercio == null ? '' : ' en ${mejor.comercio}'}'
-                                          '${mejor.estimado ? ' (referencia de la cadena)' : ''}',
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.w600,
-                                            color: estado.cumplida ? RadarColors.ahorro : null,
-                                          ),
+                                              style: t.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              a.tipo.name == 'precioObjetivo' && a.precioObjetivo != null
+                                                  ? 'Avisar hasta ${Formato.pesos(a.precioObjetivo)}'
+                                                  : a.descripcion,
+                                              style: t.bodySmall,
+                                            ),
+                                            if (a.radioKm != null)
+                                              Text('Comercios a ${a.radioKm} km', style: t.bodySmall),
+                                          ],
                                         ),
                                       ),
+                                      Switch(
+                                        value: a.activa,
+                                        onChanged: (_) => ref.read(alertasProvider.notifier).alternar(a.id),
+                                      ),
                                     ],
-                                    IconButton(
-                                      tooltip: 'Borrar alerta',
-                                      icon: const Icon(Icons.delete_outline),
-                                      onPressed: () => ref.read(alertasProvider.notifier).borrar(a.id),
-                                    ),
-                                  ],
-                                ),
-                              ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Row(
+                                    children: [
+                                      if (estados.isLoading)
+                                        const Text('Revisando precios…')
+                                      else if (mejor == null)
+                                        const Text('Sin precio disponible por ahora')
+                                      else ...[
+                                        Icon(
+                                          estado!.cumplida ? Icons.check_circle : Icons.schedule,
+                                          size: 18,
+                                          color: estado.cumplida ? RadarColors.ahorro : null,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Expanded(
+                                          child: Text(
+                                            '${estado.cumplida ? '¡Se cumplió! ' : 'Hoy: '}${Formato.pesos(mejor.precio)}'
+                                            '${mejor.comercio == null ? '' : ' en ${mejor.comercio}'}'
+                                            '${mejor.estimado ? ' (referencia de la cadena)' : ''}',
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w600,
+                                              color: estado.cumplida ? RadarColors.ahorro : null,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                      IconButton(
+                                        tooltip: 'Borrar alerta',
+                                        icon: const Icon(Icons.delete_outline),
+                                        onPressed: () => ref.read(alertasProvider.notifier).borrar(a.id),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                        ),
-                      );
-                    }),
+                        );
+                      },
+                    ),
                 ],
               ),
             ),

@@ -77,15 +77,17 @@ class _ProductoScreenState extends ConsumerState<ProductoScreen> {
                   onPressed: () async {
                     await ref.read(listasProvider.notifier).agregar(producto, cantidad: _cantidad);
                     if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Agregado a "${ref.read(listasProvider).activa.nombre}"')),
-                    );
+                    ScaffoldMessenger.of(
+                      context,
+                    ).showSnackBar(SnackBar(content: Text('Agregado a "${ref.read(listasProvider).activa.nombre}"')));
                   },
                 ),
               ),
             ),
       body: ficha.when(
-        loading: () => producto == null ? const Center(child: CircularProgressIndicator()) : _cuerpo(null, producto, u, ajustes, cargando: true),
+        loading: () => producto == null
+            ? const Center(child: CircularProgressIndicator())
+            : _cuerpo(null, producto, u, ajustes, cargando: true),
         error: (e, _) => EstadoError(error: e, onReintentar: () => ref.invalidate(fichaProvider(widget.productoId))),
         data: (f) => f == null
             ? const EstadoVacio(icono: Icons.search_off, titulo: 'Producto no encontrado')
@@ -132,7 +134,8 @@ class _ProductoScreenState extends ConsumerState<ProductoScreen> {
                         runSpacing: 4,
                         children: [
                           if (p.ean != null) ChipInfo(texto: 'EAN ${p.ean}', icono: Icons.qr_code_2),
-                          if (f?.categoria != null) ChipInfo(texto: f!.categoria!.nombre, icono: iconoCategoria(f.categoria!.icono)),
+                          if (f?.categoria != null)
+                            ChipInfo(texto: f!.categoria!.nombre, icono: iconoCategoria(f.categoria!.icono)),
                         ],
                       ),
                       if (imagen != null && (p.imagenUrl == null || p.imagenUrl!.isEmpty))
@@ -149,14 +152,8 @@ class _ProductoScreenState extends ConsumerState<ProductoScreen> {
           const SizedBox(height: 16),
           if (f != null) _ResumenPrecio(ficha: f),
           if (cargando) const LinearProgressIndicator(minHeight: 2),
-          _Calculadora(
-            cantidad: _cantidad,
-            onCambio: (c) => setState(() => _cantidad = c),
-          ),
-          TituloSeccion(
-            'Cerca tuyo',
-            subtitulo: u.disponible ? 'Ordenado por total a pagar y distancia' : null,
-          ),
+          _Calculadora(cantidad: _cantidad, onCambio: (c) => setState(() => _cantidad = c)),
+          TituloSeccion('Cerca tuyo', subtitulo: u.disponible ? 'Ordenado por total a pagar y distancia' : null),
           if (!u.disponible)
             const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: BarraUbicacion())
           else ...[
@@ -173,8 +170,15 @@ class _ProductoScreenState extends ConsumerState<ProductoScreen> {
               condicionales: ajustes.incluirCondicionales,
             ),
           ],
-          TituloSeccion('Precios por cadena', subtitulo: 'Todo el país · total para $_cantidad ${_cantidad == 1 ? 'unidad' : 'unidades'}'),
-          _ListaCadenas(productoId: widget.productoId, cantidad: _cantidad, condicionales: ajustes.incluirCondicionales),
+          TituloSeccion(
+            'Precios por cadena',
+            subtitulo: 'Todo el país · total para $_cantidad ${_cantidad == 1 ? 'unidad' : 'unidades'}',
+          ),
+          _ListaCadenas(
+            productoId: widget.productoId,
+            cantidad: _cantidad,
+            condicionales: ajustes.incluirCondicionales,
+          ),
           if (f != null && f.online.isNotEmpty) ...[
             const TituloSeccion('Tiendas online', subtitulo: 'Precios publicados por tiendas conectadas'),
             for (final o in f.online) _FilaOnline(o: o),
@@ -210,7 +214,9 @@ class _ResumenPrecio extends StatelessWidget {
     if (!ficha.tienePrecios) {
       return const Padding(
         padding: EdgeInsets.symmetric(horizontal: 16),
-        child: Card(child: Padding(padding: EdgeInsets.all(16), child: Text('Este producto no tiene precios informados hoy.'))),
+        child: Card(
+          child: Padding(padding: EdgeInsets.all(16), child: Text('Este producto no tiene precios informados hoy.')),
+        ),
       );
     }
     return Padding(
@@ -230,7 +236,10 @@ class _ResumenPrecio extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Mejor precio del país', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w600)),
+              const Text(
+                'Mejor precio del país',
+                style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w600),
+              ),
               const SizedBox(height: 4),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
@@ -294,7 +303,9 @@ class _Calculadora extends ConsumerWidget {
                 children: [
                   Icon(Icons.calculate_outlined, color: cs.primary),
                   const SizedBox(width: 8),
-                  const Expanded(child: Text('¿Cuántas unidades llevás?', style: TextStyle(fontWeight: FontWeight.w700))),
+                  const Expanded(
+                    child: Text('¿Cuántas unidades llevás?', style: TextStyle(fontWeight: FontWeight.w700)),
+                  ),
                   IconButton.filledTonal(
                     tooltip: 'Menos',
                     onPressed: cantidad > 1 ? () => onCambio(cantidad - 1) : null,
@@ -302,7 +313,11 @@ class _Calculadora extends ConsumerWidget {
                   ),
                   SizedBox(
                     width: 40,
-                    child: Text('$cantidad', textAlign: TextAlign.center, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                    child: Text(
+                      '$cantidad',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                    ),
                   ),
                   IconButton.filledTonal(
                     tooltip: 'Más',
@@ -352,7 +367,8 @@ class _ListaCercanos extends ConsumerWidget {
     final datos = ref.watch(cercanosProvider((productoId, lat, lng, radioKm)));
     return datos.when(
       loading: () => const CargandoLista(filas: 3),
-      error: (e, _) => EstadoError(error: e, onReintentar: () => ref.invalidate(cercanosProvider((productoId, lat, lng, radioKm)))),
+      error: (e, _) =>
+          EstadoError(error: e, onReintentar: () => ref.invalidate(cercanosProvider((productoId, lat, lng, radioKm)))),
       data: (lista) {
         if (lista.isEmpty) {
           return EstadoVacio(
@@ -363,7 +379,9 @@ class _ListaCercanos extends ConsumerWidget {
         }
         final ordenados = [...lista]
           ..sort((a, b) {
-            final c = a.totalPara(cantidad, condicionales: condicionales).compareTo(b.totalPara(cantidad, condicionales: condicionales));
+            final c = a
+                .totalPara(cantidad, condicionales: condicionales)
+                .compareTo(b.totalPara(cantidad, condicionales: condicionales));
             return c != 0 ? c : (a.distanciaKm ?? 0).compareTo(b.distanciaKm ?? 0);
           });
         final mejor = ordenados.first.totalPara(cantidad, condicionales: condicionales);
@@ -437,11 +455,20 @@ class _FilaSucursal extends StatelessWidget {
                             Flexible(
                               child: Padding(
                                 padding: const EdgeInsets.only(right: 6),
-                                child: ChipInfo(texto: 'Más barato', icono: Icons.emoji_events_outlined, color: RadarColors.ahorro),
+                                child: ChipInfo(
+                                  texto: 'Más barato',
+                                  icono: Icons.emoji_events_outlined,
+                                  color: RadarColors.ahorro,
+                                ),
                               ),
                             ),
                           Flexible(
-                            child: Text(p.comercio, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                            child: Text(
+                              p.comercio,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+                            ),
                           ),
                         ],
                       ),
@@ -456,8 +483,14 @@ class _FilaSucursal extends StatelessWidget {
                         spacing: 6,
                         runSpacing: 4,
                         children: [
-                          if (p.distanciaKm != null) ChipInfo(texto: Formato.distancia(p.distanciaKm), icono: Icons.place_outlined),
-                          if (promo != null) ChipPromo(texto: textoPromo(promo, p.precioLista), condicional: promo.esCondicional, denso: true),
+                          if (p.distanciaKm != null)
+                            ChipInfo(texto: Formato.distancia(p.distanciaKm), icono: Icons.place_outlined),
+                          if (promo != null)
+                            ChipPromo(
+                              texto: textoPromo(promo, p.precioLista),
+                              condicional: promo.esCondicional,
+                              denso: true,
+                            ),
                           if (p.estimado) const ChipInfo(texto: 'Ref. de la cadena', icono: Icons.info_outline),
                         ],
                       ),
@@ -467,7 +500,10 @@ class _FilaSucursal extends StatelessWidget {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text(Formato.pesos(total), style: t.titleMedium?.copyWith(fontWeight: FontWeight.w900, color: cs.primary)),
+                    Text(
+                      Formato.pesos(total),
+                      style: t.titleMedium?.copyWith(fontWeight: FontWeight.w900, color: cs.primary),
+                    ),
                     if (cantidad > 1) Text('$cantidad u.', style: t.labelSmall),
                     if (total < sinPromo)
                       Text(
@@ -478,9 +514,7 @@ class _FilaSucursal extends StatelessWidget {
                 ),
               ],
             ),
-            children: [
-              _detalle(context, promo),
-            ],
+            children: [_detalle(context, promo)],
           ),
         ),
       ),
@@ -496,9 +530,15 @@ class _FilaSucursal extends StatelessWidget {
       children: [
         Text('Precio de lista: ${Formato.pesos(p.precioLista)} por unidad', style: t.bodyMedium),
         if (p.promo1 != null)
-          Text('Promo: ${textoPromo(p.promo1!, p.precioLista)} → ${Formato.pesos(p.promo1!.precio)} c/u. ${p.promo1!.comoAplica}.', style: t.bodySmall),
+          Text(
+            'Promo: ${textoPromo(p.promo1!, p.precioLista)} → ${Formato.pesos(p.promo1!.precio)} c/u. ${p.promo1!.comoAplica}.',
+            style: t.bodySmall,
+          ),
         if (p.promo2 != null)
-          Text('Otra promo: ${textoPromo(p.promo2!, p.precioLista)} → ${Formato.pesos(p.promo2!.precio)} c/u. ${p.promo2!.comoAplica}.', style: t.bodySmall),
+          Text(
+            'Otra promo: ${textoPromo(p.promo2!, p.precioLista)} → ${Formato.pesos(p.promo2!.precio)} c/u. ${p.promo2!.comoAplica}.',
+            style: t.bodySmall,
+          ),
         if (p.estimado && p.precioMinCadena != null)
           Text(
             'Sin precio propio de esta sucursal: es la referencia de ${p.comercio} '
@@ -544,7 +584,11 @@ class _ListaCadenas extends ConsumerWidget {
           return const Padding(padding: EdgeInsets.all(16), child: Text('Sin precios por cadena para este producto.'));
         }
         final ordenadas = [...lista]
-          ..sort((a, b) => a.totalPara(cantidad, condicionales: condicionales).compareTo(b.totalPara(cantidad, condicionales: condicionales)));
+          ..sort(
+            (a, b) => a
+                .totalPara(cantidad, condicionales: condicionales)
+                .compareTo(b.totalPara(cantidad, condicionales: condicionales)),
+          );
         return Column(
           children: [
             for (final c in ordenadas)
@@ -553,11 +597,18 @@ class _ListaCadenas extends ConsumerWidget {
                 subtitle: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('${Formato.pesos(c.precioMin)} – ${Formato.pesos(c.precioMax)} · ${c.nSucursales} sucursales', style: t.bodySmall),
+                    Text(
+                      '${Formato.pesos(c.precioMin)} – ${Formato.pesos(c.precioMax)} · ${c.nSucursales} sucursales',
+                      style: t.bodySmall,
+                    ),
                     if (c.promo != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 4),
-                        child: ChipPromo(texto: textoPromo(c.promo!, c.precioMediana), condicional: c.promo!.esCondicional, denso: true),
+                        child: ChipPromo(
+                          texto: textoPromo(c.promo!, c.precioMediana),
+                          condicional: c.promo!.esCondicional,
+                          denso: true,
+                        ),
                       ),
                   ],
                 ),
@@ -565,8 +616,10 @@ class _ListaCadenas extends ConsumerWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text(Formato.pesos(c.totalPara(cantidad, condicionales: condicionales)),
-                        style: const TextStyle(fontWeight: FontWeight.w900)),
+                    Text(
+                      Formato.pesos(c.totalPara(cantidad, condicionales: condicionales)),
+                      style: const TextStyle(fontWeight: FontWeight.w900),
+                    ),
                     Text(cantidad > 1 ? 'total $cantidad u.' : 'precio típico', style: t.labelSmall),
                   ],
                 ),
@@ -600,7 +653,10 @@ class _FilaOnline extends StatelessWidget {
         children: [
           Text(Formato.pesos(o.precio), style: const TextStyle(fontWeight: FontWeight.w900)),
           if (o.precioOriginal != null && o.precioOriginal! > o.precio)
-            Text(Formato.pesos(o.precioOriginal), style: const TextStyle(decoration: TextDecoration.lineThrough, fontSize: 11)),
+            Text(
+              Formato.pesos(o.precioOriginal),
+              style: const TextStyle(decoration: TextDecoration.lineThrough, fontSize: 11),
+            ),
         ],
       ),
       onTap: url == null ? null : () => launchUrl(url, mode: LaunchMode.externalApplication),

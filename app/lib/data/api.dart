@@ -6,7 +6,9 @@ import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/env.dart';
+import 'gangas.dart';
 import 'models.dart';
+import 'tiendas.dart';
 
 /// Error cuando la app se compiló sin datos de conexión al backend.
 class BackendNoConfigurado implements Exception {
@@ -138,11 +140,7 @@ class ApiRadar {
   }
 
   Future<List<PuntoHistorial>> historial(int productoId, {String ambito = 'AR', int dias = 180}) async {
-    final filas = await _lista('historial_producto', {
-      'p_producto_id': productoId,
-      'p_ambito': ambito,
-      'p_dias': dias,
-    });
+    final filas = await _lista('historial_producto', {'p_producto_id': productoId, 'p_ambito': ambito, 'p_dias': dias});
     return filas.map(PuntoHistorial.fromJson).toList();
   }
 
@@ -183,13 +181,15 @@ class ApiRadar {
   Future<List<Oferta>> ofertasDeSucursal(int sucursalId) async {
     final filas = await _lista('sucursal_ofertas', {'p_sucursal_id': sucursalId, 'p_limite': 40});
     return filas
-        .map((j) => Oferta.fromJson({
-              ...j,
-              'producto_id': j['producto_id'],
-              'comercio_id': 0,
-              'comercio': '',
-              'sucursal_id': sucursalId,
-            }))
+        .map(
+          (j) => Oferta.fromJson({
+            ...j,
+            'producto_id': j['producto_id'],
+            'comercio_id': 0,
+            'comercio': '',
+            'sucursal_id': sucursalId,
+          }),
+        )
         .toList();
   }
 
@@ -228,12 +228,7 @@ class ApiRadar {
   }
 
   Future<DatosRadar> radar({double? lat, double? lng, int radioKm = 10}) async {
-    final j = await _objeto('radar_oportunidades', {
-      'p_lat': lat,
-      'p_lng': lng,
-      'p_radio_km': radioKm,
-      'p_limite': 12,
-    });
+    final j = await _objeto('radar_oportunidades', {'p_lat': lat, 'p_lng': lng, 'p_radio_km': radioKm, 'p_limite': 12});
     return DatosRadar.fromJson(j);
   }
 
@@ -255,10 +250,39 @@ class ApiRadar {
     return ResultadoCanasta.fromJson(j);
   }
 
+  // ----- Tiendas online, gangas y promos del día -------------------------------
+  Future<List<Tienda>> tiendas() async {
+    final res = await cliente.from('tiendas').select().order('orden').timeout(_timeout);
+    return leerListaMapas(res).map(Tienda.fromJson).where((t) => t.id.isNotEmpty).toList();
+  }
+
+  Future<GangasDelDia> gangasDelDia({int porRubro = 12}) async =>
+      GangasDelDia.fromJson(await _objeto('gangas_del_dia', {'p_por_rubro': porRubro}));
+
+  Future<List<PromoDelDia>> promosDelDia({int limite = 30}) async =>
+      (await _lista('promos_del_dia', {'p_limite': limite})).map(PromoDelDia.fromJson).toList();
+
+  /// Foto de Precios Claros (u otra tienda) por código de barras, para completar resultados sin foto.
+  Future<Map<String, String>> fotosPorEan(List<String> eans) async {
+    if (eans.isEmpty) return const {};
+    final res = await cliente
+        .from('productos')
+        .select('ean, imagen_url')
+        .inFilter('ean', eans.take(60).toList())
+        .not('imagen_url', 'is', null)
+        .timeout(_timeout);
+    return {
+      for (final m in leerListaMapas(res))
+        if (leerTexto(m['ean']) != null && leerTexto(m['imagen_url']) != null)
+          leerTexto(m['ean'])!: leerTexto(m['imagen_url'])!,
+    };
+  }
+
   // ----- Tiendas online (Mercado Libre por Edge Function) --------------------
   Future<List<PrecioOnline>> buscarOnline(String texto) async {
     final res = await cliente.functions
-        .invoke('mercadolibre-buscar', body: {'q': texto, 'limite': 10}).timeout(_timeout);
+        .invoke('mercadolibre-buscar', body: {'q': texto, 'limite': 10})
+        .timeout(_timeout);
     final data = leerMapa(res.data);
     if (data['configurado'] == false) return const [];
     return leerListaMapas(data['resultados']).map(PrecioOnline.fromJson).toList();
@@ -345,9 +369,9 @@ class ApiRadar {
     if (id == null) return null;
     await cliente.from('lista_items').delete().eq('lista_id', id);
     if (l.items.isNotEmpty) {
-      await cliente.from('lista_items').insert(
-            l.items.map((e) => {'lista_id': id, 'producto_id': e.producto.id, 'cantidad': e.cantidad}).toList(),
-          );
+      await cliente
+          .from('lista_items')
+          .insert(l.items.map((e) => {'lista_id': id, 'producto_id': e.producto.id, 'cantidad': e.cantidad}).toList());
     }
     return id;
   }

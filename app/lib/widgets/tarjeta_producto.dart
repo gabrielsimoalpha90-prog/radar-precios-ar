@@ -9,7 +9,11 @@ import '../state/providers.dart';
 import 'comunes.dart';
 
 void abrirProducto(BuildContext context, ProductoResumen p) {
-  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ProductoScreen(productoId: p.id, inicial: p)));
+  Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => ProductoScreen(productoId: p.id, inicial: p),
+    ),
+  );
 }
 
 /// Fila de producto con su mejor precio (cerca o nacional).
@@ -28,7 +32,10 @@ class TarjetaProducto extends ConsumerWidget {
     final cerca = p.cercaPrecio != null;
     final precio = p.cercaPrecio ?? p.precioMin;
     final donde = cerca
-        ? [p.cercaComercio, Formato.distancia(p.cercaDistanciaKm)].whereType<String>().where((s) => s.isNotEmpty).join(' · ')
+        ? [
+            p.cercaComercio,
+            Formato.distancia(p.cercaDistanciaKm),
+          ].whereType<String>().where((s) => s.isNotEmpty).join(' · ')
         : (p.comercioMin == null ? null : 'Más barato del país: ${p.comercioMin}');
     final iconos = ref.watch(categoriasProvider).valueOrNull;
     final icono = iconoCategoria(iconos?.where((c) => c.id == p.categoriaId).firstOrNull?.icono);
@@ -48,7 +55,12 @@ class TarjetaProducto extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(p.nombre, maxLines: 2, overflow: TextOverflow.ellipsis, style: t.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                    Text(
+                      p.nombre,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: t.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                    ),
                     if (p.subtitulo.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
@@ -65,8 +77,10 @@ class TarjetaProducto extends ConsumerWidget {
                             icono: Icons.near_me,
                             color: RadarColors.ahorro,
                           ),
-                        if ((p.nComercios ?? 0) > 0) ChipInfo(texto: '${p.nComercios} comercios', icono: Icons.storefront),
-                        if ((p.nPromos ?? 0) > 0) ChipInfo(texto: 'Con promo', icono: Icons.local_offer, color: RadarColors.limeDark),
+                        if ((p.nComercios ?? 0) > 0)
+                          ChipInfo(texto: '${p.nComercios} comercios', icono: Icons.storefront),
+                        if ((p.nPromos ?? 0) > 0)
+                          ChipInfo(texto: 'Con promo', icono: Icons.local_offer, color: RadarColors.limeDark),
                       ],
                     ),
                     if (donde != null && donde.isNotEmpty)

@@ -10,7 +10,9 @@ import '../cuenta/cuenta_screen.dart';
 import '../favoritos/favoritos_screen.dart';
 import '../inicio/inicio_screen.dart';
 import '../producto/producto_screen.dart';
+import '../../data/tiendas.dart';
 import '../../state/providers.dart';
+import '../../widgets/ios.dart';
 
 /// Navegación principal: Inicio, Categorías, Buscar, Favoritos y Cuenta.
 class AppShell extends ConsumerStatefulWidget {
@@ -23,13 +25,7 @@ class AppShell extends ConsumerStatefulWidget {
 class _AppShellState extends ConsumerState<AppShell> {
   final List<StreamSubscription<Object>> _subs = [];
 
-  static const _pantallas = [
-    InicioScreen(),
-    CategoriasScreen(),
-    BuscarScreen(),
-    FavoritosScreen(),
-    CuentaScreen(),
-  ];
+  static const _pantallas = [InicioScreen(), CategoriasScreen(), BuscarScreen(), FavoritosScreen(), CuentaScreen()];
 
   @override
   void initState() {
@@ -40,23 +36,53 @@ class _AppShellState extends ConsumerState<AppShell> {
   Future<void> _alIniciar() async {
     final push = ref.read(pushProvider);
     await push.iniciar();
-    _subs.add(push.aperturas.listen((id) {
-      if (!mounted) return;
-      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ProductoScreen(productoId: id)));
-    }));
-    _subs.add(push.avisos.listen((a) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('${a.titulo}\n${a.cuerpo}'),
-        action: a.productoId == null
-            ? null
-            : SnackBarAction(
-                label: 'Ver',
-                onPressed: () => Navigator.of(context)
-                    .push(MaterialPageRoute<void>(builder: (_) => ProductoScreen(productoId: a.productoId!))),
+    _subs.add(
+      push.aperturas.listen((id) {
+        if (!mounted) return;
+        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ProductoScreen(productoId: id)));
+      }),
+    );
+    _subs.add(
+      push.avisos.listen((a) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('${a.titulo}\n${a.cuerpo}'),
+            action: a.productoId == null
+                ? null
+                : SnackBarAction(
+                    label: 'Ver',
+                    onPressed: () => Navigator.of(
+                      context,
+                    ).push(MaterialPageRoute<void>(builder: (_) => ProductoScreen(productoId: a.productoId!))),
+                  ),
+          ),
+        );
+      }),
+    );
+
+    // Favoritos de tiendas online: se revisa el precio de hoy y se avisa si alguno bajó.
+    unawaited(
+      ref
+          .read(favoritosOnlineProvider.notifier)
+          .actualizarPrecios()
+          .then((bajaron) {
+            if (bajaron.isEmpty || !mounted) return;
+            final f = bajaron.first;
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                duration: const Duration(seconds: 8),
+                content: Text(
+                  bajaron.length == 1
+                      ? 'Bajó ${f.baja}%: ${f.nombre} en ${f.tiendaNombre}.'
+                      : 'Bajaron de precio ${bajaron.length} de tus favoritos online.',
+                ),
+                action: SnackBarAction(label: 'Ver', onPressed: () => ref.read(pestanaProvider.notifier).state = 3),
               ),
-      ));
-    }));
+            );
+          })
+          .catchError((_) {}),
+    );
 
     // Sin notificaciones push: avisamos al abrir la app si alguna alerta se cumplió.
     if (ref.read(alertasProvider).isEmpty) return;
@@ -64,14 +90,18 @@ class _AppShellState extends ConsumerState<AppShell> {
       final estados = await ref.read(estadoAlertasProvider.future);
       final cumplidas = estados.where((e) => e.cumplida).length;
       if (cumplidas == 0 || !mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        duration: const Duration(seconds: 8),
-        content: Text(cumplidas == 1 ? 'Se cumplió una de tus alertas de precio.' : 'Se cumplieron $cumplidas alertas de precio.'),
-        action: SnackBarAction(
-          label: 'Ver',
-          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AlertasScreen())),
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 8),
+          content: Text(
+            cumplidas == 1 ? 'Se cumplió una de tus alertas de precio.' : 'Se cumplieron $cumplidas alertas de precio.',
+          ),
+          action: SnackBarAction(
+            label: 'Ver',
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AlertasScreen())),
+          ),
         ),
-      ));
+      );
     } catch (_) {}
   }
 
@@ -86,32 +116,106 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override
   Widget build(BuildContext context) {
     final pestana = ref.watch(pestanaProvider);
-    final nFav = ref.watch(favoritosProvider.select((f) => f.length));
+    final int nFav =
+        ref.watch(favoritosProvider.select((f) => f.length)) +
+        ref.watch(favoritosOnlineProvider.select((List<FavoritoOnline> f) => f.length));
     return PopScope(
       canPop: pestana == 0,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) ref.read(pestanaProvider.notifier).state = 0;
       },
       child: Scaffold(
+        extendBody: true,
         body: IndexedStack(index: pestana, children: _pantallas),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: pestana,
-          onDestinationSelected: (i) {
+        bottomNavigationBar: BarraPestanas(
+          actual: pestana,
+          onCambio: (i) {
             ref.read(pestanaProvider.notifier).state = i;
             if (i == 2) ref.read(pedidoBusquedaProvider.notifier).state++;
           },
-          destinations: [
-            const NavigationDestination(icon: Icon(Icons.radar_outlined), selectedIcon: Icon(Icons.radar), label: 'Inicio'),
-            const NavigationDestination(
-                icon: Icon(Icons.grid_view_outlined), selectedIcon: Icon(Icons.grid_view_rounded), label: 'Categorías'),
-            const NavigationDestination(icon: Icon(Icons.search), label: 'Buscar'),
-            NavigationDestination(
-              icon: Badge(isLabelVisible: nFav > 0, label: Text('$nFav'), child: const Icon(Icons.favorite_border)),
-              selectedIcon: const Icon(Icons.favorite),
-              label: 'Favoritos',
-            ),
-            const NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Cuenta'),
+          items: [
+            const ItemPestana(Icons.radar_outlined, Icons.radar, 'Inicio'),
+            const ItemPestana(Icons.grid_view_outlined, Icons.grid_view_rounded, 'Categorías'),
+            const ItemPestana(Icons.search, Icons.search, 'Buscar'),
+            ItemPestana(Icons.favorite_border, Icons.favorite, 'Favoritos', insignia: nFav),
+            const ItemPestana(Icons.person_outline, Icons.person, 'Cuenta'),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class ItemPestana {
+  const ItemPestana(this.icono, this.iconoActivo, this.texto, {this.insignia = 0});
+  final IconData icono;
+  final IconData iconoActivo;
+  final String texto;
+  final int insignia;
+}
+
+/// Barra de pestañas inferior de vidrio esmerilado, al estilo iOS.
+class BarraPestanas extends StatelessWidget {
+  const BarraPestanas({super.key, required this.actual, required this.onCambio, required this.items});
+
+  final int actual;
+  final ValueChanged<int> onCambio;
+  final List<ItemPestana> items;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Vidrio(
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 54,
+          child: Row(
+            children: [
+              for (var i = 0; i < items.length; i++)
+                Expanded(
+                  child: Semantics(
+                    selected: i == actual,
+                    button: true,
+                    label: items[i].texto,
+                    excludeSemantics: true,
+                    child: Presionable(
+                      escala: 0.9,
+                      onTap: () => onCambio(i),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Badge(
+                            isLabelVisible: items[i].insignia > 0,
+                            label: Text('${items[i].insignia}'),
+                            child: AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 180),
+                              child: Icon(
+                                i == actual ? items[i].iconoActivo : items[i].icono,
+                                key: ValueKey(i == actual),
+                                size: 25,
+                                color: i == actual ? cs.primary : cs.onSurface.withValues(alpha: 0.45),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            items[i].texto,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                              color: i == actual ? cs.primary : cs.onSurface.withValues(alpha: 0.5),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

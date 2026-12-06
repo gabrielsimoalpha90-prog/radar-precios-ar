@@ -51,14 +51,17 @@ class SucursalScreen extends ConsumerWidget {
                       FilledButton.icon(
                         icon: const Icon(Icons.directions),
                         label: const Text('Cómo llegar'),
-                        onPressed: () => launchUrl(EnlacesCompra.comoLlegar(s.lat, s.lng), mode: LaunchMode.externalApplication),
+                        onPressed: () =>
+                            launchUrl(EnlacesCompra.comoLlegar(s.lat, s.lng), mode: LaunchMode.externalApplication),
                       ),
                       OutlinedButton.icon(
                         icon: const Icon(Icons.local_offer_outlined),
                         label: Text('Ofertas de ${s.comercio}'),
-                        onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                          builder: (_) => OfertasScreen(comercioId: s.comercioId, titulo: 'Ofertas de ${s.comercio}'),
-                        )),
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => OfertasScreen(comercioId: s.comercioId, titulo: 'Ofertas de ${s.comercio}'),
+                          ),
+                        ),
                       ),
                     ],
                   ),

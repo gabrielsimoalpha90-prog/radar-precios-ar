@@ -62,9 +62,7 @@ class Formato {
     var t = texto.trim().replaceAll(r'$', '').replaceAll(' ', '');
     if (t.isEmpty) return null;
     if (t.contains(',') && t.contains('.')) {
-      t = t.lastIndexOf(',') > t.lastIndexOf('.')
-          ? t.replaceAll('.', '').replaceAll(',', '.')
-          : t.replaceAll(',', '');
+      t = t.lastIndexOf(',') > t.lastIndexOf('.') ? t.replaceAll('.', '').replaceAll(',', '.') : t.replaceAll(',', '');
     } else if (t.contains(',')) {
       t = t.replaceAll(',', '.');
     } else if (RegExp(r'^\d{1,3}(\.\d{3})+$').hasMatch(t)) {

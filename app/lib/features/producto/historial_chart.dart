@@ -83,15 +83,12 @@ class _HistorialChartState extends ConsumerState<HistorialChart> {
               return Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: cs.surfaceContainer,
-                  borderRadius: BorderRadius.circular(16),
-                ),
+                decoration: BoxDecoration(color: cs.surfaceContainer, borderRadius: BorderRadius.circular(16)),
                 child: Text(
                   puntos.isEmpty
                       ? 'Todavía no hay historial para este producto. Se arma día a día con cada actualización de precios.'
                       : 'Hay un solo registro (${Formato.fecha(puntos.first.fecha)}: mínimo ${Formato.pesos(puntos.first.precioMin)}). '
-                          'El gráfico aparece cuando haya al menos dos días.',
+                            'El gráfico aparece cuando haya al menos dos días.',
                   style: t.bodyMedium,
                 ),
               );
@@ -120,13 +117,17 @@ class _Leyenda extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(width: 14, height: 4, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2))),
-          const SizedBox(width: 6),
-          Text(texto, style: Theme.of(context).textTheme.bodySmall),
-        ],
-      );
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Container(
+        width: 14,
+        height: 4,
+        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2)),
+      ),
+      const SizedBox(width: 6),
+      Text(texto, style: Theme.of(context).textTheme.bodySmall),
+    ],
+  );
 }
 
 class _Grafico extends StatelessWidget {
@@ -151,13 +152,13 @@ class _Grafico extends StatelessWidget {
     final maxX = minimos.last.x <= 0 ? 1.0 : minimos.last.x;
 
     LineChartBarData serie(List<FlSpot> spots, Color color, {bool area = false}) => LineChartBarData(
-          spots: spots,
-          isCurved: false,
-          color: color,
-          barWidth: 2.5,
-          dotData: FlDotData(show: spots.length < 12),
-          belowBarData: BarAreaData(show: area, color: color.withValues(alpha: 0.10)),
-        );
+      spots: spots,
+      isCurved: false,
+      color: color,
+      barWidth: 2.5,
+      dotData: FlDotData(show: spots.length < 12),
+      belowBarData: BarAreaData(show: area, color: color.withValues(alpha: 0.10)),
+    );
 
     return SizedBox(
       height: 200,
@@ -213,10 +214,7 @@ class _Grafico extends StatelessWidget {
               ],
             ),
           ),
-          lineBarsData: [
-            serie(minimos, RadarColors.ahorro, area: true),
-            serie(medianas, cs.primary),
-          ],
+          lineBarsData: [serie(minimos, RadarColors.ahorro, area: true), serie(medianas, cs.primary)],
         ),
       ),
     );
@@ -224,7 +222,8 @@ class _Grafico extends StatelessWidget {
 }
 
 /// Nombre de provincia a partir del código ISO usado por SEPA (AR-X → Córdoba).
-String nombreProvincia(String codigo) => const {
+String nombreProvincia(String codigo) =>
+    const {
       'AR-C': 'CABA',
       'AR-B': 'Buenos Aires',
       'AR-K': 'Catamarca',

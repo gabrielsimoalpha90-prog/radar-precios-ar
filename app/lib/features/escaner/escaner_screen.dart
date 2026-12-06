@@ -48,13 +48,18 @@ class _EscanerScreenState extends ConsumerState<EscanerScreen> {
       final p = await ref.read(apiProvider).productoPorEan(codigo);
       if (!mounted) return;
       if (p == null) {
-        setState(() => _mensaje = 'El código $codigo no figura en los precios oficiales (SEPA). '
-            'Puede ser un producto que no venden las cadenas informantes.');
+        setState(
+          () => _mensaje =
+              'El código $codigo no figura en los precios oficiales (SEPA). '
+              'Puede ser un producto que no venden las cadenas informantes.',
+        );
       } else {
         await _camara.stop();
         if (!mounted) return;
         await Navigator.of(context).pushReplacement(
-          MaterialPageRoute<void>(builder: (_) => ProductoScreen(productoId: p.id, inicial: p)),
+          MaterialPageRoute<void>(
+            builder: (_) => ProductoScreen(productoId: p.id, inicial: p),
+          ),
         );
         return;
       }
@@ -98,8 +103,7 @@ class _EscanerScreenState extends ConsumerState<EscanerScreen> {
             tooltip: 'Linterna',
             icon: ValueListenableBuilder(
               valueListenable: _camara,
-              builder: (_, estado, _) =>
-                  Icon(estado.torchState == TorchState.on ? Icons.flash_on : Icons.flash_off),
+              builder: (_, estado, _) => Icon(estado.torchState == TorchState.on ? Icons.flash_on : Icons.flash_off),
             ),
             onPressed: () => _camara.toggleTorch(),
           ),
@@ -146,11 +150,18 @@ class _EscanerScreenState extends ConsumerState<EscanerScreen> {
             bottom: 32,
             child: Container(
               padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.7), borderRadius: BorderRadius.circular(16)),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.7),
+                borderRadius: BorderRadius.circular(16),
+              ),
               child: Row(
                 children: [
                   if (_buscando) ...[
-                    const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)),
+                    const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    ),
                     const SizedBox(width: 12),
                   ],
                   Expanded(

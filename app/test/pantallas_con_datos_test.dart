@@ -6,7 +6,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:radar_precios_ar/data/almacen_local.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:radar_precios_ar/data/api.dart';
+import 'package:radar_precios_ar/data/gangas.dart';
+import 'package:radar_precios_ar/data/tiendas.dart';
+import 'package:radar_precios_ar/features/shell/app_shell.dart';
 import 'package:radar_precios_ar/data/models.dart';
 import 'package:radar_precios_ar/features/lista/lista_screen.dart';
 import 'package:radar_precios_ar/features/ofertas/ofertas_screen.dart';
@@ -24,6 +29,22 @@ class ApiFalsa extends ApiRadar {
 
   @override
   bool get configurado => true;
+
+  @override
+  Future<GangasDelDia> gangasDelDia({int porRubro = 12}) async =>
+      GangasDelDia.fromJson(leerMapa(jsonDecode(File('test/fixtures/gangas.json').readAsStringSync())));
+
+  @override
+  Future<List<PromoDelDia>> promosDelDia({int limite = 30}) async => const [
+        PromoDelDia(tienda: 'Carrefour', texto: '25% OFF con Banco Nación los miércoles, tope de reintegro \$10.000', productos: 120, origen: 'online'),
+        PromoDelDia(tienda: 'Cooperativa Obrera Limitada de Consumo y Vivienda', texto: 'Con tarjeta de la Coope', productos: 30, origen: 'sepa'),
+      ];
+
+  @override
+  Future<List<Tienda>> tiendas() async => tiendasIniciales.take(3).toList();
+
+  @override
+  Future<Map<String, String>> fotosPorEan(List<String> eans) async => const {};
 
   @override
   Future<EstadoDatos> estadoDatos() async => EstadoDatos.fromJson(leerMapa(datos['estado']));
@@ -144,6 +165,13 @@ Future<Widget> _app() async {
       almacenProvider.overrideWithValue(AlmacenLocal(prefs)),
       apiProvider.overrideWithValue(ApiFalsa()),
       externosProvider.overrideWithValue(ExternosFalsos()),
+      conectorTiendasProvider.overrideWithValue(ConectorTiendas(
+        cliente: MockClient((req) async => http.Response(
+              File('test/fixtures/vtex_busqueda.json').readAsStringSync(),
+              206,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            )),
+      )),
     ],
     child: const RadarApp(),
   );
@@ -172,14 +200,60 @@ void main() {
       };
       addTearDown(() => FlutterError.onError = original);
       await _esperar(tester);
-      expect(find.text('Ofertas cerca tuyo'), findsOneWidget);
-      expect(find.text('Promos destacadas'), findsOneWidget);
+      // Gangas arriba de todo, apenas se abre la app
+      expect(find.text('Gangas del día'), findsOneWidget);
+      expect(find.text('Top 10'), findsOneWidget);
+      expect(find.text('-24%'), findsWidgets);
+      await tester.ensureVisible(find.text('Perfumes'));
+      await tester.pump();
+      await tester.tap(find.text('Perfumes'));
+      await _esperar(tester);
+      expect(find.text('Mejor precio'), findsWidgets);
+      expect(find.text('Promos bancarias de hoy'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.drag(find.byType(CustomScrollView).first, const Offset(0, 600));
+      await _esperar(tester);
+      await tester.tap(find.text('Ver todas').first);
+      await _esperar(tester);
+      expect(find.text('Perfumes'), findsWidgets);
+      await tester.tap(find.text('Top 10'));
+      await _esperar(tester);
+      expect(find.text('Top 10 del día'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byType(BackButton));
+      await _esperar(tester);
+
+      final vertical = find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).first;
+      await tester.scrollUntilVisible(find.text('Ofertas cerca tuyo'), 300, scrollable: vertical);
+      await _esperar(tester, 300);
+      await tester.scrollUntilVisible(find.text('Promos destacadas'), 300, scrollable: vertical);
       expect(tester.takeException(), isNull);
 
-      // Buscar y abrir un producto
-      await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Buscar')));
+      // Buscar en tiendas online y volver a los precios de góndola
+      await tester.tap(find.descendant(of: find.byType(BarraPestanas), matching: find.text('Buscar')));
       await _esperar(tester);
       await tester.enterText(find.byType(TextField).first, 'yerba');
+      await _esperar(tester, 900);
+      expect(find.text('Yerba'), findsWidgets);
+      await tester.tap(find.text('Tiendas online'));
+      await _esperar(tester, 900);
+      expect(find.textContaining('Playadito'), findsWidgets);
+      expect(find.text('12 cuotas sin interés'), findsWidgets);
+      expect(find.text('Mejor precio'), findsWidgets);
+      final filaOrden = find.byKey(const ValueKey('filtros-orden'));
+      await tester.dragUntilVisible(find.text('Mejor financiación'), filaOrden, const Offset(-150, 0));
+      await _esperar(tester, 300);
+      await tester.tap(find.text('Mejor financiación'));
+      await _esperar(tester);
+      expect(find.text('El más barato de la búsqueda'), findsOneWidget);
+      await tester.dragUntilVisible(find.text('Cuotas sin interés o descuento'), filaOrden, const Offset(150, 0));
+      await _esperar(tester, 300);
+      await tester.tap(find.text('Cuotas sin interés o descuento'));
+      await _esperar(tester);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byTooltip('Guardar y avisarme si baja').first);
+      await _esperar(tester);
+      await tester.tap(find.text('Cerca (góndola)'));
       await _esperar(tester, 900);
       expect(find.text('Yerba'), findsWidgets);
       expect(tester.takeException(), isNull);

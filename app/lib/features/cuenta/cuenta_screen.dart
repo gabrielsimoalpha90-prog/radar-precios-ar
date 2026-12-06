@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../tiendas/tiendas_screen.dart';
 
 import '../../core/env.dart';
 import '../../core/formato.dart';
@@ -32,7 +33,7 @@ class _CuentaScreenState extends ConsumerState<CuentaScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Cuenta')),
       body: ListView(
-        padding: const EdgeInsets.only(bottom: 32),
+        padding: EdgeInsets.only(bottom: 32 + MediaQuery.paddingOf(context).bottom),
         children: [
           Card(
             margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -53,7 +54,10 @@ class _CuentaScreenState extends ConsumerState<CuentaScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(conEmail ? usuario.email! : 'Sin cuenta', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                            Text(
+                              conEmail ? usuario.email! : 'Sin cuenta',
+                              style: t.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                            ),
                             Text(
                               conEmail
                                   ? 'Tus favoritos, listas y alertas se guardan también en la nube.'
@@ -129,9 +133,9 @@ class _CuentaScreenState extends ConsumerState<CuentaScreen> {
           ListTile(
             leading: const Icon(Icons.notifications_active_outlined),
             title: const Text('Mis alertas de precio'),
-            subtitle: Text(push.disponible
-                ? 'Te avisamos al teléfono cuando se cumplan'
-                : 'Se revisan cada vez que abrís la app'),
+            subtitle: Text(
+              push.disponible ? 'Te avisamos al teléfono cuando se cumplan' : 'Se revisan cada vez que abrís la app',
+            ),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AlertasScreen())),
           ),
@@ -142,12 +146,21 @@ class _CuentaScreenState extends ConsumerState<CuentaScreen> {
               onTap: () async {
                 final ok = await ref.read(pushProvider).activar();
                 if (!context.mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                  content: Text(ok ? 'Notificaciones activadas.' : 'No se pudieron activar las notificaciones.'),
-                ));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(ok ? 'Notificaciones activadas.' : 'No se pudieron activar las notificaciones.'),
+                  ),
+                );
               },
             ),
           const TituloSeccion('Datos'),
+          ListTile(
+            leading: const Icon(Icons.storefront_outlined),
+            title: const Text('Tiendas online'),
+            subtitle: const Text('Cuáles consultamos y cuáles no se pueden sumar'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const TiendasScreen())),
+          ),
           ListTile(
             leading: const Icon(Icons.verified_outlined),
             title: const Text('Fuentes y última actualización'),
@@ -163,11 +176,13 @@ class _CuentaScreenState extends ConsumerState<CuentaScreen> {
               context: context,
               applicationName: 'Radar de Precios AR',
               applicationVersion: Env.appVersion,
-              applicationLegalese: 'Encontrá. Compará. Ahorrá.\n\n'
+              applicationLegalese:
+                  'Encontrá. Compará. Ahorrá.\n\n'
                   'Los precios provienen del Sistema Electrónico de Publicidad de Precios Argentinos (SEPA), '
                   'publicados por la Secretaría de Comercio con licencia CC BY 4.0. Los informa cada comercio y '
                   'pueden diferir del precio en góndola. Mapas © colaboradores de OpenStreetMap. '
-                  'Fotos de productos: Open Food Facts (CC BY-SA).',
+                  'Fotos de productos: Open Food Facts (CC BY-SA) y las tiendas donde se encontró cada producto. '
+                  'Precios online: búsquedas públicas de cada tienda. Letra Inter (SIL Open Font License).',
             ),
           ),
         ],
@@ -192,11 +207,16 @@ class _CuentaScreenState extends ConsumerState<CuentaScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Guardar en la nube', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+              Text(
+                'Guardar en la nube',
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+              ),
               const SizedBox(height: 8),
-              Text(enviado
-                  ? 'Te mandamos un email. Escribí el código que figura ahí, o abrí el enlace desde este teléfono.'
-                  : 'Te enviamos un código por email. No usamos contraseñas.'),
+              Text(
+                enviado
+                    ? 'Te mandamos un email. Escribí el código que figura ahí, o abrí el enlace desde este teléfono.'
+                    : 'Te enviamos un código por email. No usamos contraseñas.',
+              ),
               const SizedBox(height: 12),
               TextField(
                 controller: email,
@@ -284,9 +304,12 @@ class FuentesScreen extends ConsumerWidget {
                       e.hayDatos ? 'Datos del ${Formato.fecha(e.fechaDatos)}' : 'Todavía no hay datos cargados',
                       style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800),
                     ),
-                    if (e.ultimaActualizacion != null) Text('Última carga: ${Formato.fechaHora(e.ultimaActualizacion)}'),
+                    if (e.ultimaActualizacion != null)
+                      Text('Última carga: ${Formato.fechaHora(e.ultimaActualizacion)}'),
                     const SizedBox(height: 8),
-                    Text('${Formato.numero(e.productos)} productos con precio · ${Formato.numero(e.comercios)} cadenas'),
+                    Text(
+                      '${Formato.numero(e.productos)} productos con precio · ${Formato.numero(e.comercios)} cadenas',
+                    ),
                     Text('${Formato.numero(e.sucursales)} sucursales en todo el país'),
                     if (e.provinciasDetalle.isNotEmpty)
                       Text(

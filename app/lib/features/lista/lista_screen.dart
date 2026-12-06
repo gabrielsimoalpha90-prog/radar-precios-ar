@@ -24,11 +24,7 @@ class BotonMiLista extends ConsumerWidget {
     return IconButton(
       tooltip: 'Mi lista',
       onPressed: () => abrirLista(context),
-      icon: Badge(
-        isLabelVisible: n > 0,
-        label: Text('$n'),
-        child: const Icon(Icons.shopping_basket_outlined),
-      ),
+      icon: Badge(isLabelVisible: n > 0, label: Text('$n'), child: const Icon(Icons.shopping_basket_outlined)),
     );
   }
 }
@@ -54,7 +50,9 @@ class _ListaScreenState extends ConsumerState<ListaScreen> {
       _error = null;
     });
     try {
-      final r = await ref.read(apiProvider).compararCanasta(
+      final r = await ref
+          .read(apiProvider)
+          .compararCanasta(
             items: lista.items,
             lat: u.lat,
             lng: u.lng,
@@ -75,7 +73,11 @@ class _ListaScreenState extends ConsumerState<ListaScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(titulo),
-        content: TextField(controller: c, autofocus: true, decoration: const InputDecoration(labelText: 'Nombre')),
+        content: TextField(
+          controller: c,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: 'Nombre'),
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
           FilledButton(onPressed: () => Navigator.pop(context, c.text), child: const Text('Guardar')),
@@ -101,8 +103,7 @@ class _ListaScreenState extends ConsumerState<ListaScreen> {
           tooltip: 'Cambiar de lista',
           onSelected: (id) => ctrl.activar(id),
           itemBuilder: (_) => [
-            for (final l in estado.listas)
-              PopupMenuItem(value: l.id, child: Text('${l.nombre} (${l.items.length})')),
+            for (final l in estado.listas) PopupMenuItem(value: l.id, child: Text('${l.nombre} (${l.items.length})')),
           ],
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -174,7 +175,11 @@ class _ListaScreenState extends ConsumerState<ListaScreen> {
                 ),
                 TituloSeccion('${lista.items.length} productos · ${lista.unidades} unidades'),
                 for (final i in lista.items) _FilaItem(item: i),
-                if (_error != null) Padding(padding: const EdgeInsets.all(16), child: EstadoError(error: _error!, onReintentar: _comparar)),
+                if (_error != null)
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: EstadoError(error: _error!, onReintentar: _comparar),
+                  ),
                 if (_resultado != null) _Resultado(resultado: _resultado!, lista: lista),
               ],
             ),
@@ -207,7 +212,10 @@ class _FilaItem extends ConsumerWidget {
         leading: ImagenProducto(url: p.imagenUrl, tamano: 44),
         title: Text(p.nombre, maxLines: 2, overflow: TextOverflow.ellipsis),
         subtitle: Text(
-          [if (p.subtitulo.isNotEmpty) p.subtitulo, if (p.precioMin != null) 'desde ${Formato.pesos(p.precioMin)}'].join(' · '),
+          [
+            if (p.subtitulo.isNotEmpty) p.subtitulo,
+            if (p.precioMin != null) 'desde ${Formato.pesos(p.precioMin)}',
+          ].join(' · '),
           style: t.bodySmall,
         ),
         trailing: Row(
@@ -273,10 +281,15 @@ class _Resultado extends StatelessWidget {
                   style: t.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                 ),
               if (r.ahorroPotencial != null && r.ahorroPotencial! > 0)
-                Text('Elegir bien te ahorra hasta ${Formato.pesos(r.ahorroPotencial)}',
-                    style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: RadarColors.ahorro)),
+                Text(
+                  'Elegir bien te ahorra hasta ${Formato.pesos(r.ahorroPotencial)}',
+                  style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: RadarColors.ahorro),
+                ),
               if (r.mejorCombinacionTotal != null)
-                Text('Comprando cada producto donde está más barato: ${Formato.pesos(r.mejorCombinacionTotal)}', style: t.bodySmall),
+                Text(
+                  'Comprando cada producto donde está más barato: ${Formato.pesos(r.mejorCombinacionTotal)}',
+                  style: t.bodySmall,
+                ),
             ],
           ),
         ),
@@ -313,15 +326,21 @@ class _Resultado extends StatelessWidget {
                   ListTile(
                     dense: true,
                     title: Text(nombres[d.productoId] ?? 'Producto', maxLines: 1, overflow: TextOverflow.ellipsis),
-                    subtitle: d.leyenda == null ? null : Text(leyendaCorta(d.leyenda!), maxLines: 2, overflow: TextOverflow.ellipsis),
-                    trailing: Text('${d.cantidad} × ${Formato.pesos(d.precioPromo ?? d.precioLista)}\n${Formato.pesos(d.total)}',
-                        textAlign: TextAlign.end),
+                    subtitle: d.leyenda == null
+                        ? null
+                        : Text(leyendaCorta(d.leyenda!), maxLines: 2, overflow: TextOverflow.ellipsis),
+                    trailing: Text(
+                      '${d.cantidad} × ${Formato.pesos(d.precioPromo ?? d.precioLista)}\n${Formato.pesos(d.total)}',
+                      textAlign: TextAlign.end,
+                    ),
                   ),
                 if (l.faltantes.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                    child: Text('Sin precio acá: ${l.faltantes.map((id) => nombres[id] ?? '#$id').join(', ')}',
-                        style: t.bodySmall?.copyWith(color: RadarColors.alerta)),
+                    child: Text(
+                      'Sin precio acá: ${l.faltantes.map((id) => nombres[id] ?? '#$id').join(', ')}',
+                      style: t.bodySmall?.copyWith(color: RadarColors.alerta),
+                    ),
                   ),
                 if (l.lat != null && l.lng != null)
                   Padding(
@@ -331,17 +350,15 @@ class _Resultado extends StatelessWidget {
                       child: OutlinedButton.icon(
                         icon: const Icon(Icons.directions),
                         label: const Text('Cómo llegar'),
-                        onPressed: () => launchUrl(EnlacesCompra.comoLlegar(l.lat!, l.lng!), mode: LaunchMode.externalApplication),
+                        onPressed: () =>
+                            launchUrl(EnlacesCompra.comoLlegar(l.lat!, l.lng!), mode: LaunchMode.externalApplication),
                       ),
                     ),
                   ),
               ],
             ),
           ),
-        const Padding(
-          padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
-          child: FuenteFecha(),
-        ),
+        const Padding(padding: EdgeInsets.fromLTRB(16, 12, 16, 0), child: FuenteFecha()),
       ],
     );
   }

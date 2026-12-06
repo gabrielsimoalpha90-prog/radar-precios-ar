@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:radar_precios_ar/core/promo_calc.dart';
 import 'package:radar_precios_ar/data/almacen_local.dart';
+import 'package:radar_precios_ar/features/shell/app_shell.dart';
 import 'package:radar_precios_ar/main.dart';
 import 'package:radar_precios_ar/state/providers.dart';
 import 'package:radar_precios_ar/widgets/comunes.dart';
@@ -27,7 +28,7 @@ void main() {
     expect(find.text('Usar mi ubicación'), findsOneWidget);
     await tester.tap(find.text('Ahora no'));
     await tester.pump();
-    expect(find.text('RADAR DE PRECIOS'), findsOneWidget);
+    expect(find.text('Radar de Precios'), findsOneWidget);
   });
 
   testWidgets('recorre las cinco pestañas sin servidor configurado', (tester) async {
@@ -36,9 +37,9 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(await _app());
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('RADAR DE PRECIOS'), findsOneWidget);
+    expect(find.text('Radar de Precios'), findsOneWidget);
     for (final pestana in ['Categorías', 'Buscar', 'Favoritos', 'Cuenta', 'Inicio']) {
-      await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text(pestana)));
+      await tester.tap(find.descendant(of: find.byType(BarraPestanas), matching: find.text(pestana)));
       await tester.pump(const Duration(milliseconds: 400));
       expect(tester.takeException(), isNull);
     }

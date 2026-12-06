@@ -7,10 +7,12 @@ import '../../data/api.dart';
 import '../../data/models.dart';
 import '../../state/providers.dart';
 import '../../widgets/comunes.dart';
+import '../../widgets/ios.dart';
 import '../../widgets/tarjeta_producto.dart';
 import '../escaner/escaner_screen.dart';
 import '../lista/lista_screen.dart';
 import '../ofertas/ofertas_screen.dart';
+import 'buscar_online.dart';
 
 /// Pedido para enfocar el buscador (desde otras pestañas).
 final pedidoBusquedaProvider = StateProvider<int>((ref) => 0);
@@ -36,6 +38,7 @@ class _BuscarScreenState extends ConsumerState<BuscarScreen> {
   Timer? _espera;
 
   String _consulta = '';
+  late String _modo = ref.read(almacenProvider).modoBusqueda();
   String _orden = 'relevancia';
   int? _categoria;
   final List<ProductoResumen> _resultados = [];
@@ -79,7 +82,20 @@ class _BuscarScreenState extends ConsumerState<BuscarScreen> {
       _error = null;
       _hayMas = false;
     });
+    if (_modo == 'online') {
+      if (limpio.length >= 3) unawaited(ref.read(almacenProvider).agregarBusqueda(limpio));
+      return;
+    }
     if (limpio.length >= 2 || _categoria != null) _buscar();
+  }
+
+  void _cambiarModo(String m) {
+    setState(() => _modo = m);
+    unawaited(ref.read(almacenProvider).guardarModoBusqueda(m));
+    if (m == 'cerca' && (_consulta.length >= 2 || _categoria != null)) {
+      _resultados.clear();
+      _buscar();
+    }
   }
 
   Future<void> _buscar({bool agregar = false}) async {
@@ -88,7 +104,9 @@ class _BuscarScreenState extends ConsumerState<BuscarScreen> {
     final u = ref.read(ubicacionProvider);
     final radio = ref.read(ajustesProvider).radioKm;
     try {
-      final r = await ref.read(apiProvider).buscarProductos(
+      final r = await ref
+          .read(apiProvider)
+          .buscarProductos(
             texto: _consulta.isEmpty ? null : _consulta,
             categoriaId: _categoria,
             lat: u.lat,
@@ -142,7 +160,7 @@ class _BuscarScreenState extends ConsumerState<BuscarScreen> {
 
     final categorias = ref.watch(categoriasProvider).valueOrNull ?? const <Categoria>[];
     final recientes = ref.watch(almacenProvider).busquedasRecientes();
-    final activo = _consulta.length >= 2 || _categoria != null;
+    final activo = _consulta.length >= 2 || (_modo == 'cerca' && _categoria != null);
 
     return Scaffold(
       appBar: AppBar(
@@ -180,50 +198,76 @@ class _BuscarScreenState extends ConsumerState<BuscarScreen> {
       ),
       body: Column(
         children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
-            child: BarraUbicacion(),
-          ),
-          SizedBox(
-            height: 48,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              children: [
-                for (final e in ordenesBusqueda.entries)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(
-                      label: Text(e.value),
-                      selected: _orden == e.key,
-                      onSelected: (_) {
-                        setState(() => _orden = e.key);
-                        if (activo) {
-                          _resultados.clear();
-                          _buscar();
-                        }
-                      },
-                    ),
-                  ),
-                const SizedBox(width: 6),
-                ActionChip(
-                  avatar: const Icon(Icons.category_outlined, size: 18),
-                  label: Text(_categoria == null
-                      ? 'Categoría'
-                      : categorias.where((c) => c.id == _categoria).firstOrNull?.nombre ?? 'Categoría'),
-                  onPressed: () => _elegirCategoria(categorias),
-                ),
-              ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+            child: Segmentado<String>(
+              valor: _modo,
+              opciones: const {'cerca': 'Cerca (góndola)', 'online': 'Tiendas online'},
+              onCambio: _cambiarModo,
             ),
           ),
-          Expanded(
-            child: !activo
-                ? _Sugerencias(recientes: recientes, onUsar: _usar, onBorrar: () async {
-                    await ref.read(almacenProvider).borrarBusquedas();
-                    setState(() {});
-                  })
-                : _cuerpoResultados(),
-          ),
+          if (_modo == 'online')
+            Expanded(
+              child: !activo
+                  ? _Sugerencias(
+                      recientes: recientes,
+                      onUsar: _usar,
+                      onBorrar: () async {
+                        await ref.read(almacenProvider).borrarBusquedas();
+                        setState(() {});
+                      },
+                    )
+                  : ResultadosOnline(consulta: _consulta),
+            ),
+          if (_modo == 'cerca') ...[
+            const Padding(padding: EdgeInsets.fromLTRB(16, 4, 16, 4), child: BarraUbicacion()),
+            SizedBox(
+              height: 48,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                children: [
+                  for (final e in ordenesBusqueda.entries)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: ChoiceChip(
+                        label: Text(e.value),
+                        selected: _orden == e.key,
+                        onSelected: (_) {
+                          setState(() => _orden = e.key);
+                          if (activo) {
+                            _resultados.clear();
+                            _buscar();
+                          }
+                        },
+                      ),
+                    ),
+                  const SizedBox(width: 6),
+                  ActionChip(
+                    avatar: const Icon(Icons.category_outlined, size: 18),
+                    label: Text(
+                      _categoria == null
+                          ? 'Categoría'
+                          : categorias.where((c) => c.id == _categoria).firstOrNull?.nombre ?? 'Categoría',
+                    ),
+                    onPressed: () => _elegirCategoria(categorias),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: !activo
+                  ? _Sugerencias(
+                      recientes: recientes,
+                      onUsar: _usar,
+                      onBorrar: () async {
+                        await ref.read(almacenProvider).borrarBusquedas();
+                        setState(() {});
+                      },
+                    )
+                  : _cuerpoResultados(),
+            ),
+          ],
         ],
       ),
     );
@@ -243,11 +287,14 @@ class _BuscarScreenState extends ConsumerState<BuscarScreen> {
     }
     return ListView.builder(
       controller: _scroll,
-      padding: const EdgeInsets.only(bottom: 24),
+      padding: EdgeInsets.only(bottom: 24 + MediaQuery.paddingOf(context).bottom),
       itemCount: _resultados.length + (_hayMas ? 1 : 0),
       itemBuilder: (_, i) {
         if (i >= _resultados.length) {
-          return const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()));
+          return const Padding(
+            padding: EdgeInsets.all(16),
+            child: Center(child: CircularProgressIndicator()),
+          );
         }
         return Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -304,10 +351,13 @@ class _Sugerencias extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final api = ref.watch(apiProvider);
     return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
+      padding: EdgeInsets.only(bottom: 24 + MediaQuery.paddingOf(context).bottom),
       children: [
         if (!api.configurado)
-          const Padding(padding: EdgeInsets.all(16), child: EstadoError(error: BackendNoConfigurado())),
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: EstadoError(error: BackendNoConfigurado()),
+          ),
         if (recientes.isNotEmpty) ...[
           TituloSeccion('Búsquedas recientes', accion: 'Borrar', onAccion: onBorrar),
           Padding(
@@ -343,9 +393,7 @@ class _Sugerencias extends ConsumerWidget {
         const SizedBox(height: 16),
         const Padding(
           padding: EdgeInsets.symmetric(horizontal: 16),
-          child: Text(
-            'Tip: también podés escribir el código de barras (EAN) que figura en el envase.',
-          ),
+          child: Text('Tip: también podés escribir el código de barras (EAN) que figura en el envase.'),
         ),
       ],
     );

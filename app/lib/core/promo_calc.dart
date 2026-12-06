@@ -61,13 +61,7 @@ int calcularTotal({
 
 /// Promoción tal como viene de la base.
 class Promo {
-  const Promo({
-    required this.precio,
-    this.leyenda,
-    this.tipo,
-    this.minimo = 1,
-    this.condicion,
-  });
+  const Promo({required this.precio, this.leyenda, this.tipo, this.minimo = 1, this.condicion});
 
   /// Precio unitario con la promo aplicada (centavos).
   final int precio;
@@ -79,13 +73,13 @@ class Promo {
   bool get esCondicional => tipo == TipoPromo.condicional;
 
   int total(int lista, int cantidad, {bool condicionales = false}) => calcularTotal(
-        lista: lista,
-        promo: precio,
-        tipo: tipo,
-        minimo: minimo,
-        cantidad: cantidad,
-        condicionales: condicionales,
-      );
+    lista: lista,
+    promo: precio,
+    tipo: tipo,
+    minimo: minimo,
+    cantidad: cantidad,
+    condicionales: condicionales,
+  );
 
   /// Descuento por unidad respecto del precio de lista, en %.
   double descuentoPct(int lista) => lista <= 0 ? 0 : (lista - precio) * 100 / lista;
@@ -109,13 +103,7 @@ class Promo {
 }
 
 /// Mejor total entre dos promociones posibles (SEPA informa hasta 2).
-int mejorTotal({
-  required int lista,
-  required int cantidad,
-  Promo? promo1,
-  Promo? promo2,
-  bool condicionales = false,
-}) {
+int mejorTotal({required int lista, required int cantidad, Promo? promo1, Promo? promo2, bool condicionales = false}) {
   final base = lista * cantidad;
   final t1 = promo1?.total(lista, cantidad, condicionales: condicionales) ?? base;
   final t2 = promo2?.total(lista, cantidad, condicionales: condicionales) ?? base;

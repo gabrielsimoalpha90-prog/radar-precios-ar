@@ -5,7 +5,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/env.dart';
 import '../data/almacen_local.dart';
 import '../data/api.dart';
+import '../data/gangas.dart';
 import '../data/models.dart';
+import '../data/tiendas.dart';
 import '../services/push.dart';
 import '../services/ubicacion.dart';
 
@@ -50,27 +52,29 @@ class Ajustes {
   final bool incluirCondicionales;
 
   Ajustes copyWith({ThemeMode? tema, int? radioKm, bool? incluirCondicionales}) => Ajustes(
-        tema: tema ?? this.tema,
-        radioKm: radioKm ?? this.radioKm,
-        incluirCondicionales: incluirCondicionales ?? this.incluirCondicionales,
-      );
+    tema: tema ?? this.tema,
+    radioKm: radioKm ?? this.radioKm,
+    incluirCondicionales: incluirCondicionales ?? this.incluirCondicionales,
+  );
 }
 
 class AjustesController extends StateNotifier<Ajustes> {
   AjustesController(this._almacen)
-      : super(Ajustes(
+    : super(
+        Ajustes(
           tema: _temaDesde(_almacen.tema()),
           radioKm: radiosDisponibles.contains(_almacen.radioKm()) ? _almacen.radioKm() : 10,
           incluirCondicionales: _almacen.incluirCondicionales(),
-        ));
+        ),
+      );
 
   final AlmacenLocal _almacen;
 
   static ThemeMode _temaDesde(String s) => switch (s) {
-        'claro' => ThemeMode.light,
-        'oscuro' => ThemeMode.dark,
-        _ => ThemeMode.system,
-      };
+    'claro' => ThemeMode.light,
+    'oscuro' => ThemeMode.dark,
+    _ => ThemeMode.system,
+  };
 
   void cambiarTema(ThemeMode t) {
     state = state.copyWith(tema: t);
@@ -278,10 +282,7 @@ class ListasController extends StateNotifier<EstadoListas> {
       listas = [ListaCompras(id: DateTime.now().microsecondsSinceEpoch.toString(), nombre: 'Mi lista')];
     }
     final activa = a.listaActiva();
-    return EstadoListas(
-      listas: listas,
-      activaId: listas.any((l) => l.id == activa) ? activa! : listas.first.id,
-    );
+    return EstadoListas(listas: listas, activaId: listas.any((l) => l.id == activa) ? activa! : listas.first.id);
   }
 
   Future<void> _guardar(EstadoListas nuevo, {ListaCompras? sincronizar}) async {
@@ -301,9 +302,9 @@ class ListasController extends StateNotifier<EstadoListas> {
   }
 
   Future<void> _reemplazar(ListaCompras l) => _guardar(
-        EstadoListas(listas: state.listas.map((x) => x.id == l.id ? l : x).toList(), activaId: state.activaId),
-        sincronizar: l,
-      );
+    EstadoListas(listas: state.listas.map((x) => x.id == l.id ? l : x).toList(), activaId: state.activaId),
+    sincronizar: l,
+  );
 
   bool contiene(int productoId) => state.activa.items.any((i) => i.producto.id == productoId);
 
@@ -322,9 +323,9 @@ class ListasController extends StateNotifier<EstadoListas> {
   Future<void> cambiarCantidad(int productoId, int cantidad) {
     final l = state.activa;
     if (cantidad < 1) return quitar(productoId);
-    return _reemplazar(l.copyWith(
-      items: l.items.map((i) => i.producto.id == productoId ? i.conCantidad(cantidad) : i).toList(),
-    ));
+    return _reemplazar(
+      l.copyWith(items: l.items.map((i) => i.producto.id == productoId ? i.conCantidad(cantidad) : i).toList()),
+    );
   }
 
   Future<void> quitar(int productoId) {
@@ -339,7 +340,10 @@ class ListasController extends StateNotifier<EstadoListas> {
       id: DateTime.now().microsecondsSinceEpoch.toString(),
       nombre: nombre.trim().isEmpty ? 'Nueva lista' : nombre.trim(),
     );
-    return _guardar(EstadoListas(listas: [...state.listas, l], activaId: l.id), sincronizar: l);
+    return _guardar(
+      EstadoListas(listas: [...state.listas, l], activaId: l.id),
+      sincronizar: l,
+    );
   }
 
   Future<void> renombrar(String nombre) => _reemplazar(state.activa.copyWith(nombre: nombre.trim()));
@@ -457,3 +461,91 @@ final estadoAlertasProvider = FutureProvider.autoDispose<List<EstadoAlerta>>((re
   }
   return resultados;
 });
+
+// ---------------------------------------------------------------------------
+// Tiendas online, gangas y promociones del día
+// ---------------------------------------------------------------------------
+final conectorTiendasProvider = Provider<ConectorTiendas>((ref) => ConectorTiendas());
+
+/// Registro de tiendas del servidor (o la lista inicial si todavía no se pudo leer).
+final tiendasProvider = FutureProvider<List<Tienda>>((ref) async {
+  final api = ref.watch(apiProvider);
+  if (!api.configurado) return tiendasIniciales;
+  try {
+    final l = await api.tiendas();
+    return l.isEmpty ? tiendasIniciales : l;
+  } catch (_) {
+    return tiendasIniciales;
+  }
+});
+
+final tiendasExperimentalesProvider = StateProvider<bool>((ref) => ref.watch(almacenProvider).tiendasExperimentales());
+
+/// Tiendas que se consultan desde el celular.
+final tiendasActivasProvider = FutureProvider<List<Tienda>>((ref) async {
+  final todas = await ref.watch(tiendasProvider.future);
+  final experimentales = ref.watch(tiendasExperimentalesProvider);
+  return todas.where((t) => t.consultable && (t.activa || (experimentales && t.experimental))).toList();
+});
+
+final gangasProvider = FutureProvider.autoDispose<GangasDelDia>((ref) => ref.watch(apiProvider).gangasDelDia());
+
+final promosDelDiaProvider = FutureProvider.autoDispose<List<PromoDelDia>>(
+  (ref) => ref.watch(apiProvider).promosDelDia(),
+);
+
+class FavoritosOnlineController extends StateNotifier<List<FavoritoOnline>> {
+  FavoritosOnlineController(this._almacen, this._ref)
+    : super(_almacen.favoritosOnline().map(FavoritoOnline.fromJson).where((f) => f.sku.isNotEmpty).toList());
+
+  final AlmacenLocal _almacen;
+  final Ref _ref;
+
+  bool contiene(String clave) => state.any((f) => f.clave == clave);
+
+  Future<void> alternar(FavoritoOnline f) async {
+    state = contiene(f.clave) ? state.where((x) => x.clave != f.clave).toList() : [f, ...state];
+    await _guardar();
+  }
+
+  Future<void> quitar(String clave) async {
+    state = state.where((x) => x.clave != clave).toList();
+    await _guardar();
+  }
+
+  /// Consulta el precio de hoy en cada tienda y devuelve los que bajaron desde que se guardaron.
+  Future<List<FavoritoOnline>> actualizarPrecios() async {
+    if (state.isEmpty) return const [];
+    final tiendas = {for (final t in await _ref.read(tiendasProvider.future)) t.id: t};
+    final conector = _ref.read(conectorTiendasProvider);
+    final nuevos = await Future.wait(
+      state.map((f) async {
+        final t = tiendas[f.tiendaId];
+        if (t == null || !t.consultable) return f;
+        try {
+          final o = await conector
+              .consultarProducto(t, sku: f.sku, ean: f.ean, nombre: f.nombre)
+              .timeout(const Duration(seconds: 10));
+          return o == null ? f : f.conPrecio(o.precio);
+        } catch (_) {
+          return f;
+        }
+      }),
+    );
+    if (!mounted) return const [];
+    state = nuevos;
+    await _guardar();
+    return nuevos.where((f) => f.baja != null).toList();
+  }
+
+  Future<void> _guardar() => _almacen.guardarFavoritosOnline(state.map((f) => f.toJson()).toList());
+}
+
+final favoritosOnlineProvider = StateNotifierProvider<FavoritosOnlineController, List<FavoritoOnline>>(
+  (ref) => FavoritosOnlineController(ref.watch(almacenProvider), ref),
+);
+
+/// Foto de Open Food Facts por código de barras (respaldo cuando ninguna tienda tiene foto).
+final fotoPorEanProvider = FutureProvider.family<String?, String>(
+  (ref, ean) => ref.watch(externosProvider).imagenOpenFoodFacts(ean),
+);

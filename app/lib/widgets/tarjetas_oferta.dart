@@ -4,6 +4,7 @@ import '../core/formato.dart';
 import '../core/theme.dart';
 import '../data/models.dart';
 import 'comunes.dart';
+import 'ios.dart';
 import 'tarjeta_producto.dart';
 
 /// Oferta en una sucursal o cadena: precio de lista tachado, precio promo y condiciones.
@@ -42,13 +43,18 @@ class TarjetaOferta extends StatelessWidget {
             ),
             const SizedBox(width: 6),
             if (o.descuentoPct >= 1)
-              Text('-${o.descuentoPct.round()} %',
-                  style: t.labelMedium?.copyWith(fontWeight: FontWeight.w800, color: RadarColors.ahorro)),
+              Text(
+                '-${o.descuentoPct.round()} %',
+                style: t.labelMedium?.copyWith(fontWeight: FontWeight.w800, color: RadarColors.ahorro),
+              ),
           ],
         ),
         Text(
           Formato.pesos(o.precioLista),
-          style: t.bodySmall?.copyWith(decoration: TextDecoration.lineThrough, color: cs.onSurface.withValues(alpha: 0.6)),
+          style: t.bodySmall?.copyWith(
+            decoration: TextDecoration.lineThrough,
+            color: cs.onSurface.withValues(alpha: 0.6),
+          ),
         ),
       ],
     );
@@ -57,8 +63,14 @@ class TarjetaOferta extends StatelessWidget {
       spacing: 4,
       runSpacing: 4,
       children: [
-        if (o.promo != null) ChipPromo(texto: textoPromo(o.promo!, o.precioLista), condicional: o.promo!.esCondicional, denso: true),
-        if (o.esReal) const ChipInfo(texto: 'Más barato que lo habitual', icono: Icons.verified_outlined, color: RadarColors.ahorro),
+        if (o.promo != null)
+          ChipPromo(texto: textoPromo(o.promo!, o.precioLista), condicional: o.promo!.esCondicional, denso: true),
+        if (o.esReal)
+          const ChipInfo(
+            texto: 'Más barato que lo habitual',
+            icono: Icons.verified_outlined,
+            color: RadarColors.ahorro,
+          ),
         if (o.estimado) const ChipInfo(texto: 'Referencia de la cadena', icono: Icons.info_outline),
       ],
     );
@@ -80,24 +92,27 @@ class TarjetaOferta extends StatelessWidget {
                       ImagenProducto(url: o.imagenUrl, tamano: 48),
                       const Spacer(),
                       if (o.descuentoPct >= 1)
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(color: RadarColors.lime, borderRadius: BorderRadius.circular(10)),
-                          child: Text('-${o.descuentoPct.round()} %',
-                              style: const TextStyle(color: RadarColors.navy, fontWeight: FontWeight.w900)),
-                        ),
+                        BadgeDescuento(o.descuentoPct.round()),
                     ],
                   ),
                   const SizedBox(height: 8),
-                  Text(o.nombre, maxLines: 2, overflow: TextOverflow.ellipsis, style: t.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                  Text(
+                    o.nombre,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: t.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                  ),
                   const Spacer(),
                   precios,
-                  if (donde.isNotEmpty)
-                    Text(donde, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall),
+                  if (donde.isNotEmpty) Text(donde, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall),
                   if (o.promo != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
-                      child: ChipPromo(texto: textoPromo(o.promo!, o.precioLista), condicional: o.promo!.esCondicional, denso: true),
+                      child: ChipPromo(
+                        texto: textoPromo(o.promo!, o.precioLista),
+                        condicional: o.promo!.esCondicional,
+                        denso: true,
+                      ),
                     ),
                 ],
               ),
@@ -123,7 +138,12 @@ class TarjetaOferta extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(o.nombre, maxLines: 2, overflow: TextOverflow.ellipsis, style: t.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                    Text(
+                      o.nombre,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: t.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                    ),
                     if ([o.marca, o.presentacion].whereType<String>().isNotEmpty)
                       Text([o.marca, o.presentacion].whereType<String>().join(' · '), style: t.bodySmall),
                     const SizedBox(height: 4),
@@ -132,7 +152,9 @@ class TarjetaOferta extends StatelessWidget {
                         children: [
                           Icon(Icons.storefront_outlined, size: 14, color: cs.onSurface.withValues(alpha: 0.6)),
                           const SizedBox(width: 4),
-                          Expanded(child: Text(donde, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall)),
+                          Expanded(
+                            child: Text(donde, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall),
+                          ),
                         ],
                       ),
                     const SizedBox(height: 6),
@@ -166,7 +188,10 @@ class TarjetaDestacado extends StatelessWidget {
     final (etiqueta, detalle) = switch (seccion) {
       'bajas' => ('-${variacion.toStringAsFixed(0)} %', 'Antes ${Formato.pesos(d.valorAnterior)}'),
       'minimos' => ('Mínimo 90 días', 'Mínimo previo ${Formato.pesos(d.valorAnterior)}'),
-      'diferencias' => ('+${variacion.toStringAsFixed(0)} % entre comercios', 'Hasta ${Formato.pesos(d.valorAnterior)}'),
+      'diferencias' => (
+        '+${variacion.toStringAsFixed(0)} % entre comercios',
+        'Hasta ${Formato.pesos(d.valorAnterior)}',
+      ),
       _ => ('-${variacion.toStringAsFixed(0)} %', 'Precio típico ${Formato.pesos(d.valorAnterior)}'),
     };
     return SizedBox(
@@ -190,8 +215,8 @@ class TarjetaDestacado extends StatelessWidget {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(
-                          color: seccion == 'diferencias' ? cs.secondaryContainer : RadarColors.lime,
-                          borderRadius: BorderRadius.circular(10),
+                          color: seccion == 'diferencias' ? cs.primaryContainer : (seccion == 'minimos' ? RadarColors.verde : RadarColors.rojo),
+                          borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
                           etiqueta,
@@ -200,7 +225,7 @@ class TarjetaDestacado extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w800,
-                            color: seccion == 'diferencias' ? cs.onSecondaryContainer : RadarColors.navy,
+                            color: seccion == 'diferencias' ? cs.onPrimaryContainer : Colors.white,
                           ),
                         ),
                       ),
@@ -208,7 +233,12 @@ class TarjetaDestacado extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 8),
-                Text(d.nombre, maxLines: 2, overflow: TextOverflow.ellipsis, style: t.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                Text(
+                  d.nombre,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: t.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                ),
                 const Spacer(),
                 Text(
                   Formato.pesos(d.valorActual),
@@ -232,7 +262,15 @@ class TarjetaDestacado extends StatelessWidget {
 
 /// Fila horizontal desplazable con un título.
 class Carrusel extends StatelessWidget {
-  const Carrusel({super.key, required this.titulo, this.subtitulo, required this.hijos, this.alto = 250, this.accion, this.onAccion});
+  const Carrusel({
+    super.key,
+    required this.titulo,
+    this.subtitulo,
+    required this.hijos,
+    this.alto = 250,
+    this.accion,
+    this.onAccion,
+  });
 
   final String titulo;
   final String? subtitulo;

@@ -32,47 +32,119 @@ const iconosCategoria = <String, IconData>{
   'weekend': Icons.weekend_outlined,
   'handyman': Icons.handyman_outlined,
   'category': Icons.category_outlined,
+  'local_florist': Icons.local_florist_outlined,
+  'checkroom': Icons.checkroom_outlined,
 };
 
 IconData iconoCategoria(String? nombre) => iconosCategoria[nombre] ?? Icons.shopping_bag_outlined;
 
-/// Foto del producto o un ícono si no hay foto disponible.
-class ImagenProducto extends StatelessWidget {
-  const ImagenProducto({super.key, this.url, this.tamano = 56, this.icono = Icons.shopping_bag_outlined});
+/// Foto del producto con carga diferida y fundido. Si la foto falla, prueba las de respaldo
+/// (la misma foto en otra tienda) y después Open Food Facts por código de barras; si no hay
+/// ninguna, muestra un ícono prolijo.
+class ImagenProducto extends ConsumerStatefulWidget {
+  const ImagenProducto({
+    super.key,
+    this.url,
+    this.respaldos = const [],
+    this.ean,
+    this.tamano = 56,
+    this.icono = Icons.shopping_bag_outlined,
+  });
 
   final String? url;
+  final List<String> respaldos;
+  final String? ean;
   final double tamano;
   final IconData icono;
 
   @override
+  ConsumerState<ImagenProducto> createState() => _ImagenProductoState();
+}
+
+class _ImagenProductoState extends ConsumerState<ImagenProducto> {
+  int _indice = 0;
+
+  List<String> get _urls => {
+    if (widget.url != null && widget.url!.startsWith('http')) widget.url!,
+    ...widget.respaldos.where((u) => u.startsWith('http')),
+  }.toList();
+
+  @override
+  void didUpdateWidget(covariant ImagenProducto old) {
+    super.didUpdateWidget(old);
+    if (old.url != widget.url) _indice = 0;
+  }
+
+  void _siguiente() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _indice++);
+    });
+  }
+
+  Widget _foto(String url, Widget placeholder) {
+    final t = widget.tamano;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        placeholder,
+        Image.network(
+          url,
+          width: t,
+          height: t,
+          fit: BoxFit.contain,
+          cacheWidth: (t * 3).round(),
+          gaplessPlayback: true,
+          frameBuilder: (context, child, frame, sincronica) => sincronica
+              ? child
+              : AnimatedOpacity(
+                  opacity: frame == null ? 0 : 1,
+                  duration: const Duration(milliseconds: 250),
+                  curve: Curves.easeOut,
+                  child: ColoredBox(color: frame == null ? Colors.transparent : Colors.white, child: child),
+                ),
+          errorBuilder: (_, _, _) {
+            _siguiente();
+            return const SizedBox.shrink();
+          },
+        ),
+      ],
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final placeholder = Container(
-      width: tamano,
-      height: tamano,
+    final t = widget.tamano;
+    final radio = BorderRadius.circular(t * 0.22);
+    final placeholder = DecoratedBox(
       decoration: BoxDecoration(
-        color: cs.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(tamano * 0.22),
-      ),
-      child: Icon(icono, color: cs.onSurface.withValues(alpha: 0.45), size: tamano * 0.5),
-    );
-    if (url == null || url!.isEmpty) return placeholder;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(tamano * 0.22),
-      child: Container(
-        color: Colors.white,
-        width: tamano,
-        height: tamano,
-        child: Image.network(
-          url!,
-          width: tamano,
-          height: tamano,
-          fit: BoxFit.contain,
-          cacheWidth: (tamano * 3).round(),
-          errorBuilder: (_, __, ___) => placeholder,
-          loadingBuilder: (context, child, progreso) => progreso == null ? child : placeholder,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [cs.surfaceContainerHigh, cs.surfaceContainer],
         ),
       ),
+      child: Center(
+        child: Icon(widget.icono, color: cs.onSurface.withValues(alpha: 0.35), size: t * 0.46),
+      ),
+    );
+    final urls = _urls;
+    Widget contenido;
+    if (_indice < urls.length) {
+      contenido = _foto(urls[_indice], placeholder);
+    } else if (widget.ean != null && widget.ean!.length >= 8) {
+      contenido = ref
+          .watch(fotoPorEanProvider(widget.ean!))
+          .maybeWhen(
+            data: (u) => u == null || urls.contains(u) ? placeholder : _foto(u, placeholder),
+            orElse: () => placeholder,
+          );
+    } else {
+      contenido = placeholder;
+    }
+    return ClipRRect(
+      borderRadius: radio,
+      child: SizedBox(width: t, height: t, child: contenido),
     );
   }
 }
@@ -87,9 +159,9 @@ class FuenteFecha extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final estilo = Theme.of(context).textTheme.bodySmall?.copyWith(
-          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
-        );
+    final estilo = Theme.of(
+      context,
+    ).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6));
     final partes = <String>[
       'Fuente: $fuente',
       if (fecha != null) 'Actualizado: ${Formato.fecha(fecha)}',
@@ -125,7 +197,9 @@ class TituloSeccion extends StatelessWidget {
                     padding: const EdgeInsets.only(top: 2),
                     child: Text(
                       subtitulo!,
-                      style: t.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6)),
+                      style: t.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                      ),
                     ),
                   ),
               ],
@@ -161,7 +235,11 @@ class EstadoVacio extends StatelessWidget {
             child: Icon(icono, size: 36, color: cs.onSecondaryContainer),
           ),
           const SizedBox(height: 16),
-          Text(titulo, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+          Text(
+            titulo,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+          ),
           if (mensaje != null) ...[
             const SizedBox(height: 8),
             Text(
@@ -215,7 +293,11 @@ class CargandoLista extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
           child: Row(
             children: [
-              Container(width: 56, height: 56, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(12))),
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(12)),
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -246,13 +328,12 @@ class ChipPromo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final oscuro = Theme.of(context).brightness == Brightness.dark;
-    final fondo = condicional
-        ? RadarColors.advertencia.withValues(alpha: oscuro ? 0.25 : 0.16)
-        : RadarColors.lime.withValues(alpha: oscuro ? 0.25 : 0.45);
-    final color = oscuro ? Colors.white : RadarColors.navy;
+    final base = condicional ? RadarColors.advertencia : RadarColors.rojo;
+    final fondo = base.withValues(alpha: oscuro ? 0.22 : 0.10);
+    final color = oscuro ? Colors.white : base;
     return Container(
       padding: EdgeInsets.symmetric(horizontal: denso ? 6 : 8, vertical: denso ? 2 : 4),
-      decoration: BoxDecoration(color: fondo, borderRadius: BorderRadius.circular(8)),
+      decoration: BoxDecoration(color: fondo, borderRadius: BorderRadius.circular(999)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -310,10 +391,10 @@ class ChipInfo extends StatelessWidget {
 /// Acorta las leyendas que informan los comercios ("… - Vigencia: Desde … Hasta el 13/12/2026 - Stock: …").
 String leyendaCorta(String leyenda) {
   var t = leyenda.replaceAll(RegExp(r'\s+'), ' ').trim();
-  final hasta = RegExp(r'(?:hasta|al)(?: el)? (\d{1,2}/\d{1,2})/\d{2,4}', caseSensitive: false)
-      .allMatches(t)
-      .map((m) => m.group(1))
-      .lastOrNull;
+  final hasta = RegExp(
+    r'(?:hasta|al)(?: el)? (\d{1,2}/\d{1,2})/\d{2,4}',
+    caseSensitive: false,
+  ).allMatches(t).map((m) => m.group(1)).lastOrNull;
   t = t
       .replaceAll(RegExp(r'\s*[-.,]?\s*Stock:.*$', caseSensitive: false), '')
       .replaceAll(RegExp(r'\s*[-.,]?\s*Vigencia:?.*$', caseSensitive: false), '')
@@ -381,7 +462,9 @@ class BarraUbicacion extends ConsumerWidget {
           child: Row(
             children: [
               Icon(
-                u.disponible ? (u.origen == OrigenUbicacion.gps ? Icons.my_location : Icons.location_city) : Icons.location_off_outlined,
+                u.disponible
+                    ? (u.origen == OrigenUbicacion.gps ? Icons.my_location : Icons.location_city)
+                    : Icons.location_off_outlined,
                 size: 20,
                 color: cs.primary,
               ),
@@ -398,7 +481,10 @@ class BarraUbicacion extends ConsumerWidget {
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
               ),
-              Text('Cambiar', style: TextStyle(color: cs.primary, fontWeight: FontWeight.w700)),
+              Text(
+                'Cambiar',
+                style: TextStyle(color: cs.primary, fontWeight: FontWeight.w700),
+              ),
             ],
           ),
         ),

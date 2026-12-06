@@ -1,0 +1,63 @@
+[
+  {
+    "productId": "41522",
+    "productName": "Yerba Mate Playadito Suave Con Palo 1 Kg Edición Especial Sabor Tradicional Argentino",
+    "brand": "Playadito",
+    "link": "https://www.tienda-a.com.ar/yerba-mate-playadito-suave-1-kg/p",
+    "linkText": "yerba-mate-playadito-suave-1-kg",
+    "items": [
+      {
+        "itemId": "88001",
+        "ean": "7793704000317",
+        "nameComplete": "Yerba Mate Playadito Suave 1 Kg",
+        "images": [{"imageUrl": "https://tiendaa.vteximg.com.br/arquivos/ids/155101/yerba.jpg?v=1"}],
+        "sellers": [
+          {"sellerId": "1", "commertialOffer": {
+            "Price": 4899.0, "ListPrice": 6150.0, "PriceWithoutDiscount": 6150.0, "AvailableQuantity": 100,
+            "Installments": [
+              {"Value": 4899.0, "InterestRate": 0.0, "NumberOfInstallments": 1, "PaymentSystemName": "Visa"},
+              {"Value": 1633.0, "InterestRate": 0.0, "NumberOfInstallments": 3, "PaymentSystemName": "Visa"},
+              {"Value": 1633.0, "InterestRate": 0.0, "NumberOfInstallments": 3, "PaymentSystemName": "Mastercard"},
+              {"Value": 4899.0, "InterestRate": 0.0, "NumberOfInstallments": 1, "PaymentSystemName": "Modo Payment"},
+              {"Value": 4899.0, "InterestRate": 0.0, "NumberOfInstallments": 1, "PaymentSystemName": "MercadoPagoPro"},
+              {"Value": 4899.0, "InterestRate": 0.0, "NumberOfInstallments": 1, "PaymentSystemName": "Maestro"},
+              {"Value": 4899.0, "InterestRate": 0.0, "NumberOfInstallments": 1, "PaymentSystemName": "Efectivo"},
+              {"Value": 1900.0, "InterestRate": 1.9, "NumberOfInstallments": 6, "PaymentSystemName": "Naranja"}
+            ],
+            "Teasers": [{"<Name>k__BackingField": "25% OFF con Banco Nación los miércoles, tope de reintegro $10.000"}]
+          }}
+        ]
+      }
+    ]
+  },
+  {
+    "productId": "41523",
+    "productName": "Yerba Mate Taragüí Con Palo 500 g",
+    "brand": "Taragüí",
+    "link": "/yerba-mate-taragui-500/p",
+    "items": [
+      {
+        "itemId": "88002",
+        "ean": "7790387010706",
+        "images": [],
+        "sellers": [
+          {"sellerId": "1", "commertialOffer": {"Price": 2500.0, "ListPrice": 2500.0, "AvailableQuantity": 0, "Installments": []}},
+          {"sellerId": "2", "commertialOffer": {
+            "Price": 2690.5, "ListPrice": 2690.5, "AvailableQuantity": 8,
+            "Installments": [
+              {"Value": 224.21, "InterestRate": 0, "NumberOfInstallments": 12, "PaymentSystemName": "American Express"},
+              {"Value": 2690.5, "InterestRate": 0, "NumberOfInstallments": 1, "PaymentSystemName": "Depósito/Transferencia Bancaria"}
+            ]
+          }}
+        ]
+      }
+    ]
+  },
+  {
+    "productId": "41524",
+    "productName": "Producto sin stock",
+    "brand": "X",
+    "link": "/sin-stock/p",
+    "items": [{"itemId": "88003", "ean": "0000000000000", "images": [], "sellers": [{"commertialOffer": {"Price": 100.0, "AvailableQuantity": 0}}]}]
+  }
+]

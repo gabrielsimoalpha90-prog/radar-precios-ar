@@ -66,15 +66,21 @@ Promo? leerPromo(Map<String, dynamic> j, {String prefijoPrecio = 'precio_promo',
 // Catálogo
 // ---------------------------------------------------------------------------
 class Categoria {
-  const Categoria({required this.id, required this.slug, required this.nombre, required this.icono, required this.grupo});
+  const Categoria({
+    required this.id,
+    required this.slug,
+    required this.nombre,
+    required this.icono,
+    required this.grupo,
+  });
 
   factory Categoria.fromJson(Map<String, dynamic> j) => Categoria(
-        id: leerInt(j['id']) ?? 0,
-        slug: leerTexto(j['slug']) ?? '',
-        nombre: leerTexto(j['nombre']) ?? '',
-        icono: leerTexto(j['icono']) ?? 'category',
-        grupo: leerTexto(j['grupo']) ?? 'otros',
-      );
+    id: leerInt(j['id']) ?? 0,
+    slug: leerTexto(j['slug']) ?? '',
+    nombre: leerTexto(j['nombre']) ?? '',
+    icono: leerTexto(j['icono']) ?? 'category',
+    grupo: leerTexto(j['grupo']) ?? 'otros',
+  );
 
   final int id;
   final String slug;
@@ -110,28 +116,28 @@ class ProductoResumen {
   });
 
   factory ProductoResumen.fromJson(Map<String, dynamic> j) => ProductoResumen(
-        id: leerInt(j['producto_id'] ?? j['id']) ?? 0,
-        nombre: leerTexto(j['nombre']) ?? 'Producto',
-        ean: leerTexto(j['ean']),
-        marca: leerTexto(j['marca']),
-        presentacion: leerTexto(j['presentacion']),
-        imagenUrl: leerTexto(j['imagen_url']),
-        categoriaId: leerInt(j['categoria_id']),
-        precioMin: leerInt(j['precio_min']),
-        precioMediana: leerInt(j['precio_mediana']),
-        precioMax: leerInt(j['precio_max']),
-        nComercios: leerInt(j['n_comercios']),
-        nSucursales: leerInt(j['n_sucursales']),
-        nPromos: leerInt(j['n_promos']),
-        comercioMin: leerTexto(j['comercio_min']),
-        fecha: leerFecha(j['fecha']),
-        cercaPrecio: leerInt(j['cerca_precio']),
-        cercaComercio: leerTexto(j['cerca_comercio']),
-        cercaSucursalId: leerInt(j['cerca_sucursal_id']),
-        cercaDistanciaKm: leerDouble(j['cerca_distancia_km']),
-        cercaOfertas: leerInt(j['cerca_ofertas']),
-        cercaEstimado: leerBool(j['cerca_estimado']),
-      );
+    id: leerInt(j['producto_id'] ?? j['id']) ?? 0,
+    nombre: leerTexto(j['nombre']) ?? 'Producto',
+    ean: leerTexto(j['ean']),
+    marca: leerTexto(j['marca']),
+    presentacion: leerTexto(j['presentacion']),
+    imagenUrl: leerTexto(j['imagen_url']),
+    categoriaId: leerInt(j['categoria_id']),
+    precioMin: leerInt(j['precio_min']),
+    precioMediana: leerInt(j['precio_mediana']),
+    precioMax: leerInt(j['precio_max']),
+    nComercios: leerInt(j['n_comercios']),
+    nSucursales: leerInt(j['n_sucursales']),
+    nPromos: leerInt(j['n_promos']),
+    comercioMin: leerTexto(j['comercio_min']),
+    fecha: leerFecha(j['fecha']),
+    cercaPrecio: leerInt(j['cerca_precio']),
+    cercaComercio: leerTexto(j['cerca_comercio']),
+    cercaSucursalId: leerInt(j['cerca_sucursal_id']),
+    cercaDistanciaKm: leerDouble(j['cerca_distancia_km']),
+    cercaOfertas: leerInt(j['cerca_ofertas']),
+    cercaEstimado: leerBool(j['cerca_estimado']),
+  );
 
   final int id;
   final String nombre;
@@ -157,17 +163,17 @@ class ProductoResumen {
 
   /// Para guardar en el teléfono (favoritos y listas sin conexión).
   Map<String, dynamic> toJson() => {
-        'producto_id': id,
-        'nombre': nombre,
-        'ean': ean,
-        'marca': marca,
-        'presentacion': presentacion,
-        'imagen_url': imagenUrl,
-        'categoria_id': categoriaId,
-        'precio_min': precioMin,
-        'comercio_min': comercioMin,
-        'fecha': fecha?.toIso8601String(),
-      };
+    'producto_id': id,
+    'nombre': nombre,
+    'ean': ean,
+    'marca': marca,
+    'presentacion': presentacion,
+    'imagen_url': imagenUrl,
+    'categoria_id': categoriaId,
+    'precio_min': precioMin,
+    'comercio_min': comercioMin,
+    'fecha': fecha?.toIso8601String(),
+  };
 
   String get subtitulo => [marca, presentacion].whereType<String>().where((s) => s.isNotEmpty).join(' · ');
 }
@@ -265,17 +271,17 @@ class PrecioOnline {
   });
 
   factory PrecioOnline.fromJson(Map<String, dynamic> j) => PrecioOnline(
-        titulo: leerTexto(j['titulo']) ?? '',
-        precio: leerInt(j['precio']) ?? 0,
-        fuente: leerTexto(j['fuente']) ?? leerTexto(j['fuente_id']) ?? '',
-        precioOriginal: leerInt(j['precio_original']),
-        url: leerTexto(j['url']),
-        imagenUrl: leerTexto(j['imagen_url']),
-        cuotas: leerTexto(j['cuotas']),
-        envio: leerTexto(j['envio']),
-        disponibilidad: leerTexto(j['disponibilidad']),
-        actualizado: leerFecha(j['actualizado']),
-      );
+    titulo: leerTexto(j['titulo']) ?? '',
+    precio: leerInt(j['precio']) ?? 0,
+    fuente: leerTexto(j['fuente']) ?? leerTexto(j['fuente_id']) ?? '',
+    precioOriginal: leerInt(j['precio_original']),
+    url: leerTexto(j['url']),
+    imagenUrl: leerTexto(j['imagen_url']),
+    cuotas: leerTexto(j['cuotas']),
+    envio: leerTexto(j['envio']),
+    disponibilidad: leerTexto(j['disponibilidad']),
+    actualizado: leerFecha(j['actualizado']),
+  );
 
   final String titulo;
   final int precio;
@@ -316,28 +322,28 @@ class PrecioSucursal {
   });
 
   factory PrecioSucursal.fromJson(Map<String, dynamic> j) => PrecioSucursal(
-        sucursalId: leerInt(j['sucursal_id']) ?? 0,
-        comercioId: leerInt(j['comercio_id']) ?? 0,
-        comercio: leerTexto(j['comercio']) ?? '',
-        sucursal: leerTexto(j['sucursal']),
-        direccion: leerTexto(j['direccion']),
-        localidad: leerTexto(j['localidad']),
-        provincia: leerTexto(j['provincia']),
-        lat: leerDouble(j['lat']),
-        lng: leerDouble(j['lng']),
-        distanciaKm: leerDouble(j['distancia_km']),
-        horarios: leerHorarios(j['horarios']),
-        precioLista: leerInt(j['precio_lista']) ?? 0,
-        precioEfectivo: leerInt(j['precio_efectivo']) ?? leerInt(j['precio_lista']) ?? 0,
-        promo1: leerPromo(j),
-        promo2: leerPromo(j, prefijoPrecio: 'precio_promo2', prefijo: 'promo2'),
-        total: leerInt(j['total']) ?? 0,
-        estimado: leerBool(j['estimado']),
-        precioMinCadena: leerInt(j['precio_min_cadena']),
-        precioMaxCadena: leerInt(j['precio_max_cadena']),
-        nSucursalesCadena: leerInt(j['n_sucursales_cadena']),
-        fecha: leerFecha(j['fecha']),
-      );
+    sucursalId: leerInt(j['sucursal_id']) ?? 0,
+    comercioId: leerInt(j['comercio_id']) ?? 0,
+    comercio: leerTexto(j['comercio']) ?? '',
+    sucursal: leerTexto(j['sucursal']),
+    direccion: leerTexto(j['direccion']),
+    localidad: leerTexto(j['localidad']),
+    provincia: leerTexto(j['provincia']),
+    lat: leerDouble(j['lat']),
+    lng: leerDouble(j['lng']),
+    distanciaKm: leerDouble(j['distancia_km']),
+    horarios: leerHorarios(j['horarios']),
+    precioLista: leerInt(j['precio_lista']) ?? 0,
+    precioEfectivo: leerInt(j['precio_efectivo']) ?? leerInt(j['precio_lista']) ?? 0,
+    promo1: leerPromo(j),
+    promo2: leerPromo(j, prefijoPrecio: 'precio_promo2', prefijo: 'promo2'),
+    total: leerInt(j['total']) ?? 0,
+    estimado: leerBool(j['estimado']),
+    precioMinCadena: leerInt(j['precio_min_cadena']),
+    precioMaxCadena: leerInt(j['precio_max_cadena']),
+    nSucursalesCadena: leerInt(j['n_sucursales_cadena']),
+    fecha: leerFecha(j['fecha']),
+  );
 
   final int sucursalId;
   final int comercioId;
@@ -361,13 +367,8 @@ class PrecioSucursal {
   final int? nSucursalesCadena;
   final DateTime? fecha;
 
-  int totalPara(int cantidad, {bool condicionales = false}) => mejorTotal(
-        lista: precioLista,
-        cantidad: cantidad,
-        promo1: promo1,
-        promo2: promo2,
-        condicionales: condicionales,
-      );
+  int totalPara(int cantidad, {bool condicionales = false}) =>
+      mejorTotal(lista: precioLista, cantidad: cantidad, promo1: promo1, promo2: promo2, condicionales: condicionales);
 
   Promo? get mejorPromo {
     if (promo1 == null) return promo2;
@@ -438,14 +439,19 @@ class PrecioCadena {
 }
 
 class PuntoHistorial {
-  const PuntoHistorial({required this.fecha, required this.precioMin, required this.precioMediana, required this.precioMax});
+  const PuntoHistorial({
+    required this.fecha,
+    required this.precioMin,
+    required this.precioMediana,
+    required this.precioMax,
+  });
 
   factory PuntoHistorial.fromJson(Map<String, dynamic> j) => PuntoHistorial(
-        fecha: leerFecha(j['fecha']) ?? DateTime.now(),
-        precioMin: leerInt(j['precio_min']) ?? 0,
-        precioMediana: leerInt(j['precio_mediana']) ?? 0,
-        precioMax: leerInt(j['precio_max']) ?? 0,
-      );
+    fecha: leerFecha(j['fecha']) ?? DateTime.now(),
+    precioMin: leerInt(j['precio_min']) ?? 0,
+    precioMediana: leerInt(j['precio_mediana']) ?? 0,
+    precioMax: leerInt(j['precio_max']) ?? 0,
+  );
 
   final DateTime fecha;
   final int precioMin;
@@ -473,22 +479,22 @@ class Sucursal {
   });
 
   factory Sucursal.fromJson(Map<String, dynamic> j) => Sucursal(
-        id: leerInt(j['sucursal_id'] ?? j['id']) ?? 0,
-        comercioId: leerInt(j['comercio_id']) ?? 0,
-        comercio: leerTexto(j['comercio']) ?? '',
-        nombre: leerTexto(j['nombre']),
-        tipo: leerTexto(j['tipo']),
-        direccion: leerTexto(j['direccion']),
-        barrio: leerTexto(j['barrio']),
-        localidad: leerTexto(j['localidad']),
-        provincia: leerTexto(j['provincia']),
-        lat: leerDouble(j['lat']) ?? 0,
-        lng: leerDouble(j['lng']) ?? 0,
-        distanciaKm: leerDouble(j['distancia_km']),
-        horarios: leerHorarios(j['horarios']),
-        detalle: leerBool(j['detalle']),
-        actualizado: leerFecha(j['actualizado']),
-      );
+    id: leerInt(j['sucursal_id'] ?? j['id']) ?? 0,
+    comercioId: leerInt(j['comercio_id']) ?? 0,
+    comercio: leerTexto(j['comercio']) ?? '',
+    nombre: leerTexto(j['nombre']),
+    tipo: leerTexto(j['tipo']),
+    direccion: leerTexto(j['direccion']),
+    barrio: leerTexto(j['barrio']),
+    localidad: leerTexto(j['localidad']),
+    provincia: leerTexto(j['provincia']),
+    lat: leerDouble(j['lat']) ?? 0,
+    lng: leerDouble(j['lng']) ?? 0,
+    distanciaKm: leerDouble(j['distancia_km']),
+    horarios: leerHorarios(j['horarios']),
+    detalle: leerBool(j['detalle']),
+    actualizado: leerFecha(j['actualizado']),
+  );
 
   final int id;
   final int comercioId;
@@ -596,14 +602,14 @@ class Oferta {
   final DateTime? fecha;
 
   ProductoResumen get comoProducto => ProductoResumen(
-        id: productoId,
-        nombre: nombre,
-        ean: ean,
-        marca: marca,
-        presentacion: presentacion,
-        imagenUrl: imagenUrl,
-        categoriaId: categoriaId,
-      );
+    id: productoId,
+    nombre: nombre,
+    ean: ean,
+    marca: marca,
+    presentacion: presentacion,
+    imagenUrl: imagenUrl,
+    categoriaId: categoriaId,
+  );
 }
 
 /// Ítem destacado del radar (bajas, mínimos, diferencias, promos).
@@ -623,18 +629,18 @@ class Destacado {
   });
 
   factory Destacado.fromJson(Map<String, dynamic> j) => Destacado(
-        productoId: leerInt(j['producto_id']) ?? 0,
-        nombre: leerTexto(j['nombre']) ?? '',
-        ean: leerTexto(j['ean']),
-        marca: leerTexto(j['marca']),
-        presentacion: leerTexto(j['presentacion']),
-        imagenUrl: leerTexto(j['imagen_url']),
-        valorActual: leerInt(j['valor_actual']),
-        valorAnterior: leerInt(j['valor_anterior']),
-        variacionPct: leerDouble(j['variacion_pct']),
-        comercio: leerTexto(j['comercio']),
-        fecha: leerFecha(j['fecha']),
-      );
+    productoId: leerInt(j['producto_id']) ?? 0,
+    nombre: leerTexto(j['nombre']) ?? '',
+    ean: leerTexto(j['ean']),
+    marca: leerTexto(j['marca']),
+    presentacion: leerTexto(j['presentacion']),
+    imagenUrl: leerTexto(j['imagen_url']),
+    valorActual: leerInt(j['valor_actual']),
+    valorAnterior: leerInt(j['valor_anterior']),
+    variacionPct: leerDouble(j['variacion_pct']),
+    comercio: leerTexto(j['comercio']),
+    fecha: leerFecha(j['fecha']),
+  );
 
   final int productoId;
   final String nombre;
@@ -649,13 +655,13 @@ class Destacado {
   final DateTime? fecha;
 
   ProductoResumen get comoProducto => ProductoResumen(
-        id: productoId,
-        nombre: nombre,
-        ean: ean,
-        marca: marca,
-        presentacion: presentacion,
-        imagenUrl: imagenUrl,
-      );
+    id: productoId,
+    nombre: nombre,
+    ean: ean,
+    marca: marca,
+    presentacion: presentacion,
+    imagenUrl: imagenUrl,
+  );
 }
 
 class DatosRadar {
@@ -695,13 +701,13 @@ class ItemCanastaResultado {
   });
 
   factory ItemCanastaResultado.fromJson(Map<String, dynamic> j) => ItemCanastaResultado(
-        productoId: leerInt(j['producto_id']) ?? 0,
-        cantidad: leerInt(j['cantidad']) ?? 1,
-        precioLista: leerInt(j['precio_lista']),
-        precioPromo: leerInt(j['precio_promo']),
-        leyenda: leerTexto(j['leyenda']),
-        total: leerInt(j['total']),
-      );
+    productoId: leerInt(j['producto_id']) ?? 0,
+    cantidad: leerInt(j['cantidad']) ?? 1,
+    precioLista: leerInt(j['precio_lista']),
+    precioPromo: leerInt(j['precio_promo']),
+    leyenda: leerTexto(j['leyenda']),
+    total: leerInt(j['total']),
+  );
 
   final int productoId;
   final int cantidad;
@@ -731,24 +737,22 @@ class LugarCanasta {
   });
 
   factory LugarCanasta.fromJson(Map<String, dynamic> j) => LugarCanasta(
-        sucursalId: leerInt(j['sucursal_id']),
-        comercioId: leerInt(j['comercio_id']) ?? 0,
-        comercio: leerTexto(j['comercio']) ?? '',
-        sucursal: leerTexto(j['sucursal']),
-        direccion: leerTexto(j['direccion']),
-        localidad: leerTexto(j['localidad']),
-        lat: leerDouble(j['lat']),
-        lng: leerDouble(j['lng']),
-        distanciaKm: leerDouble(j['distancia_km']),
-        estimado: leerBool(j['estimado']),
-        total: leerInt(j['total']) ?? 0,
-        encontrados: leerInt(j['encontrados']) ?? 0,
-        completa: leerBool(j['completa']),
-        faltantes: (j['faltantes'] is List)
-            ? (j['faltantes'] as List).map(leerInt).whereType<int>().toList()
-            : const [],
-        detalle: leerListaMapas(j['detalle']).map(ItemCanastaResultado.fromJson).toList(),
-      );
+    sucursalId: leerInt(j['sucursal_id']),
+    comercioId: leerInt(j['comercio_id']) ?? 0,
+    comercio: leerTexto(j['comercio']) ?? '',
+    sucursal: leerTexto(j['sucursal']),
+    direccion: leerTexto(j['direccion']),
+    localidad: leerTexto(j['localidad']),
+    lat: leerDouble(j['lat']),
+    lng: leerDouble(j['lng']),
+    distanciaKm: leerDouble(j['distancia_km']),
+    estimado: leerBool(j['estimado']),
+    total: leerInt(j['total']) ?? 0,
+    encontrados: leerInt(j['encontrados']) ?? 0,
+    completa: leerBool(j['completa']),
+    faltantes: (j['faltantes'] is List) ? (j['faltantes'] as List).map(leerInt).whereType<int>().toList() : const [],
+    detalle: leerListaMapas(j['detalle']).map(ItemCanastaResultado.fromJson).toList(),
+  );
 
   final int? sucursalId;
   final int comercioId;
@@ -819,17 +823,17 @@ class FuenteDatos {
   });
 
   factory FuenteDatos.fromJson(Map<String, dynamic> j) => FuenteDatos(
-        id: leerTexto(j['id']) ?? '',
-        nombre: leerTexto(j['nombre']) ?? '',
-        tipo: leerTexto(j['tipo']) ?? '',
-        estado: leerTexto(j['estado']) ?? 'inactiva',
-        url: leerTexto(j['url']),
-        licencia: leerTexto(j['licencia']),
-        descripcion: leerTexto(j['descripcion']),
-        ultimaActualizacion: leerFecha(j['ultima_actualizacion']),
-        fechaDatos: leerFecha(j['fecha_datos']),
-        registros: leerInt(j['registros']),
-      );
+    id: leerTexto(j['id']) ?? '',
+    nombre: leerTexto(j['nombre']) ?? '',
+    tipo: leerTexto(j['tipo']) ?? '',
+    estado: leerTexto(j['estado']) ?? 'inactiva',
+    url: leerTexto(j['url']),
+    licencia: leerTexto(j['licencia']),
+    descripcion: leerTexto(j['descripcion']),
+    ultimaActualizacion: leerFecha(j['ultima_actualizacion']),
+    fechaDatos: leerFecha(j['fecha_datos']),
+    registros: leerInt(j['registros']),
+  );
 
   final String id;
   final String nombre;
@@ -873,16 +877,17 @@ class EstadoDatos {
   });
 
   factory EstadoDatos.fromJson(Map<String, dynamic> j) => EstadoDatos(
-        fechaDatos: leerFecha(j['fecha_datos']),
-        ultimaActualizacion: leerFecha(j['ultima_actualizacion']),
-        provinciasDetalle:
-            (j['provincias_detalle'] is List) ? (j['provincias_detalle'] as List).map((e) => '$e').toList() : const [],
-        productos: leerInt(j['productos']) ?? 0,
-        sucursales: leerInt(j['sucursales']) ?? 0,
-        sucursalesDetalle: leerInt(j['sucursales_detalle']) ?? 0,
-        comercios: leerInt(j['comercios']) ?? 0,
-        fuentes: leerListaMapas(j['fuentes']).map(FuenteDatos.fromJson).toList(),
-      );
+    fechaDatos: leerFecha(j['fecha_datos']),
+    ultimaActualizacion: leerFecha(j['ultima_actualizacion']),
+    provinciasDetalle: (j['provincias_detalle'] is List)
+        ? (j['provincias_detalle'] as List).map((e) => '$e').toList()
+        : const [],
+    productos: leerInt(j['productos']) ?? 0,
+    sucursales: leerInt(j['sucursales']) ?? 0,
+    sucursalesDetalle: leerInt(j['sucursales_detalle']) ?? 0,
+    comercios: leerInt(j['comercios']) ?? 0,
+    fuentes: leerListaMapas(j['fuentes']).map(FuenteDatos.fromJson).toList(),
+  );
 
   final DateTime? fechaDatos;
   final DateTime? ultimaActualizacion;
@@ -902,10 +907,8 @@ class EstadoDatos {
 class ItemLista {
   const ItemLista({required this.producto, this.cantidad = 1});
 
-  factory ItemLista.fromJson(Map<String, dynamic> j) => ItemLista(
-        producto: ProductoResumen.fromJson(leerMapa(j['producto'])),
-        cantidad: leerInt(j['cantidad']) ?? 1,
-      );
+  factory ItemLista.fromJson(Map<String, dynamic> j) =>
+      ItemLista(producto: ProductoResumen.fromJson(leerMapa(j['producto'])), cantidad: leerInt(j['cantidad']) ?? 1);
 
   final ProductoResumen producto;
   final int cantidad;
@@ -919,11 +922,11 @@ class ListaCompras {
   const ListaCompras({required this.id, required this.nombre, this.items = const [], this.remotaId});
 
   factory ListaCompras.fromJson(Map<String, dynamic> j) => ListaCompras(
-        id: leerTexto(j['id']) ?? DateTime.now().microsecondsSinceEpoch.toString(),
-        nombre: leerTexto(j['nombre']) ?? 'Mi lista',
-        remotaId: leerTexto(j['remota_id']),
-        items: leerListaMapas(j['items']).map(ItemLista.fromJson).toList(),
-      );
+    id: leerTexto(j['id']) ?? DateTime.now().microsecondsSinceEpoch.toString(),
+    nombre: leerTexto(j['nombre']) ?? 'Mi lista',
+    remotaId: leerTexto(j['remota_id']),
+    items: leerListaMapas(j['items']).map(ItemLista.fromJson).toList(),
+  );
 
   final String id;
   final String nombre;
@@ -933,33 +936,33 @@ class ListaCompras {
   int get unidades => items.fold(0, (a, b) => a + b.cantidad);
 
   ListaCompras copyWith({String? nombre, List<ItemLista>? items, String? remotaId}) => ListaCompras(
-        id: id,
-        nombre: nombre ?? this.nombre,
-        items: items ?? this.items,
-        remotaId: remotaId ?? this.remotaId,
-      );
+    id: id,
+    nombre: nombre ?? this.nombre,
+    items: items ?? this.items,
+    remotaId: remotaId ?? this.remotaId,
+  );
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'nombre': nombre,
-        'remota_id': remotaId,
-        'items': items.map((e) => e.toJson()).toList(),
-      };
+    'id': id,
+    'nombre': nombre,
+    'remota_id': remotaId,
+    'items': items.map((e) => e.toJson()).toList(),
+  };
 }
 
 enum TipoAlerta { precioObjetivo, baja, minimoHistorico }
 
 String tipoAlertaSql(TipoAlerta t) => switch (t) {
-      TipoAlerta.precioObjetivo => 'precio_objetivo',
-      TipoAlerta.baja => 'baja',
-      TipoAlerta.minimoHistorico => 'minimo_historico',
-    };
+  TipoAlerta.precioObjetivo => 'precio_objetivo',
+  TipoAlerta.baja => 'baja',
+  TipoAlerta.minimoHistorico => 'minimo_historico',
+};
 
 TipoAlerta tipoAlertaDesde(String? s) => switch (s) {
-      'baja' => TipoAlerta.baja,
-      'minimo_historico' => TipoAlerta.minimoHistorico,
-      _ => TipoAlerta.precioObjetivo,
-    };
+  'baja' => TipoAlerta.baja,
+  'minimo_historico' => TipoAlerta.minimoHistorico,
+  _ => TipoAlerta.precioObjetivo,
+};
 
 class Alerta {
   const Alerta({
@@ -978,19 +981,19 @@ class Alerta {
   });
 
   factory Alerta.fromJson(Map<String, dynamic> j) => Alerta(
-        id: leerTexto(j['id']) ?? DateTime.now().microsecondsSinceEpoch.toString(),
-        producto: ProductoResumen.fromJson(leerMapa(j['producto'])),
-        tipo: tipoAlertaDesde(leerTexto(j['tipo'])),
-        precioObjetivo: leerInt(j['precio_objetivo']),
-        porcentaje: leerDouble(j['porcentaje']),
-        lat: leerDouble(j['lat']),
-        lng: leerDouble(j['lng']),
-        radioKm: leerInt(j['radio_km']),
-        activa: leerBool(j['activa'], porDefecto: true),
-        ultimoPrecio: leerInt(j['ultimo_precio']),
-        remotaId: leerTexto(j['remota_id']),
-        creada: leerFecha(j['creada']) ?? DateTime.now(),
-      );
+    id: leerTexto(j['id']) ?? DateTime.now().microsecondsSinceEpoch.toString(),
+    producto: ProductoResumen.fromJson(leerMapa(j['producto'])),
+    tipo: tipoAlertaDesde(leerTexto(j['tipo'])),
+    precioObjetivo: leerInt(j['precio_objetivo']),
+    porcentaje: leerDouble(j['porcentaje']),
+    lat: leerDouble(j['lat']),
+    lng: leerDouble(j['lng']),
+    radioKm: leerInt(j['radio_km']),
+    activa: leerBool(j['activa'], porDefecto: true),
+    ultimoPrecio: leerInt(j['ultimo_precio']),
+    remotaId: leerTexto(j['remota_id']),
+    creada: leerFecha(j['creada']) ?? DateTime.now(),
+  );
 
   final String id;
   final ProductoResumen producto;
@@ -1006,34 +1009,34 @@ class Alerta {
   final DateTime creada;
 
   Alerta copyWith({bool? activa, int? ultimoPrecio, String? remotaId}) => Alerta(
-        id: id,
-        producto: producto,
-        tipo: tipo,
-        precioObjetivo: precioObjetivo,
-        porcentaje: porcentaje,
-        lat: lat,
-        lng: lng,
-        radioKm: radioKm,
-        activa: activa ?? this.activa,
-        ultimoPrecio: ultimoPrecio ?? this.ultimoPrecio,
-        remotaId: remotaId ?? this.remotaId,
-        creada: creada,
-      );
+    id: id,
+    producto: producto,
+    tipo: tipo,
+    precioObjetivo: precioObjetivo,
+    porcentaje: porcentaje,
+    lat: lat,
+    lng: lng,
+    radioKm: radioKm,
+    activa: activa ?? this.activa,
+    ultimoPrecio: ultimoPrecio ?? this.ultimoPrecio,
+    remotaId: remotaId ?? this.remotaId,
+    creada: creada,
+  );
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'producto': producto.toJson(),
-        'tipo': tipoAlertaSql(tipo),
-        'precio_objetivo': precioObjetivo,
-        'porcentaje': porcentaje,
-        'lat': lat,
-        'lng': lng,
-        'radio_km': radioKm,
-        'activa': activa,
-        'ultimo_precio': ultimoPrecio,
-        'remota_id': remotaId,
-        'creada': creada.toIso8601String(),
-      };
+    'id': id,
+    'producto': producto.toJson(),
+    'tipo': tipoAlertaSql(tipo),
+    'precio_objetivo': precioObjetivo,
+    'porcentaje': porcentaje,
+    'lat': lat,
+    'lng': lng,
+    'radio_km': radioKm,
+    'activa': activa,
+    'ultimo_precio': ultimoPrecio,
+    'remota_id': remotaId,
+    'creada': creada.toIso8601String(),
+  };
 
   String get descripcion {
     switch (tipo) {
@@ -1052,12 +1055,12 @@ class MejorPrecio {
   const MejorPrecio({required this.precio, this.comercio, this.sucursalId, this.distanciaKm, this.estimado = false});
 
   factory MejorPrecio.fromJson(Map<String, dynamic> j) => MejorPrecio(
-        precio: leerInt(j['precio']) ?? 0,
-        comercio: leerTexto(j['comercio']),
-        sucursalId: leerInt(j['sucursal_id']),
-        distanciaKm: leerDouble(j['distancia_km']),
-        estimado: leerBool(j['estimado']),
-      );
+    precio: leerInt(j['precio']) ?? 0,
+    comercio: leerTexto(j['comercio']),
+    sucursalId: leerInt(j['sucursal_id']),
+    distanciaKm: leerDouble(j['distancia_km']),
+    estimado: leerBool(j['estimado']),
+  );
 
   final int precio;
   final String? comercio;

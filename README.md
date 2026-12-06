@@ -22,8 +22,18 @@ calcula en qué comercio conviene comprar todo junto.
 | [API Georef](https://apis.datos.gob.ar/georef) | Buscar localidades a mano | Activa |
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) | Mapa de sucursales | Activa |
 | [Open Food Facts](https://world.openfoodfacts.org) | Fotos de productos por código EAN | Activa (desde la app) |
+| 41 tiendas online (VTEX, Magento, Shopify) | Fotos, precios, cuotas sin interés, medios de pago, promos y link directo | Activas: búsqueda desde el celular y lectura diaria (`feeds.yml`) |
 | Mercado Libre (API oficial) | Precios online | Falta registrar la aplicación (OAuth) |
-| Frávega, Musimundo, Cetrogar, Naldo, Easy | Electro y hogar | Falta un feed autorizado (convenio o afiliados) |
+| Frávega, Novogar, Super Mami, Dafiti | Electro, súper y ropa | Rechazan consultas desde servidores: quedan como experimentales |
+| Megatone, Musimundo, Coto Digital, La Anónima online, Parfumerie | — | Sin búsqueda pública estable para otras apps |
+
+Las tiendas están en la tabla `tiendas` (rubro, plataforma, dominio): sumar una tienda VTEX, Magento o
+Shopify es agregar una fila, sin actualizar la app. `tools/probar_tiendas.py` (workflow `tiendas-prueba`)
+detecta la plataforma de una tienda y prueba su búsqueda pública antes de agregarla.
+
+**Gangas del día** (`ingesta.calcular_gangas`): el descuento real se mide contra el mejor precio de las
+otras tiendas con el mismo código de barras o contra el precio anterior, y se usa la comparación más baja;
+nunca contra el "antes" que anuncia la tienda. Se recalculan después de cada carga de precios.
 
 Nunca se inventan precios: lo que no tiene fuente queda marcado como pendiente. Cada precio muestra su
 fuente y fecha, y los de referencia de cadena (sucursales sin precio propio) se identifican como tales.

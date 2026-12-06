@@ -103,4 +103,29 @@ class AlmacenLocal {
   }
 
   Future<void> borrarBusquedas() => _prefs.remove(_kBusquedas);
+
+  // Favoritos de tiendas online (productos que no están en Precios Claros).
+  static const _kFavoritosOnline = 'favoritos_online_v1';
+  static const _kExperimentales = 'tiendas_experimentales_v1';
+  static const _kModoBusqueda = 'modo_busqueda_v1';
+
+  List<Map<String, dynamic>> favoritosOnline() {
+    final raw = _prefs.getString(_kFavoritosOnline);
+    if (raw == null) return const [];
+    try {
+      return leerListaMapas(jsonDecode(raw));
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> guardarFavoritosOnline(List<Map<String, dynamic>> favs) =>
+      _prefs.setString(_kFavoritosOnline, jsonEncode(favs));
+
+  bool tiendasExperimentales() => _prefs.getBool(_kExperimentales) ?? false;
+  Future<void> guardarTiendasExperimentales(bool v) => _prefs.setBool(_kExperimentales, v);
+
+  /// 'cerca' (precios oficiales de góndola) o 'online' (tiendas online).
+  String modoBusqueda() => _prefs.getString(_kModoBusqueda) ?? 'cerca';
+  Future<void> guardarModoBusqueda(String m) => _prefs.setString(_kModoBusqueda, m);
 }

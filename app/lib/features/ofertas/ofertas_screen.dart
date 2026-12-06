@@ -7,8 +7,19 @@ import '../../widgets/comunes.dart';
 import '../../widgets/tarjetas_oferta.dart';
 import '../lista/lista_screen.dart';
 
-const _ordenes = {'descuento': 'Mayor descuento', 'ahorro': 'Más ahorro en \$', 'precio': 'Menor precio', 'cercania': 'Más cerca'};
-const _tipos = {null: 'Todas', 'directo': 'Precio rebajado', 'grupo': '2x1 y similares', 'umbral': 'Por cantidad', 'condicional': 'Con medio de pago'};
+const _ordenes = {
+  'descuento': 'Mayor descuento',
+  'ahorro': 'Más ahorro en \$',
+  'precio': 'Menor precio',
+  'cercania': 'Más cerca',
+};
+const _tipos = {
+  null: 'Todas',
+  'directo': 'Precio rebajado',
+  'grupo': '2x1 y similares',
+  'umbral': 'Por cantidad',
+  'condicional': 'Con medio de pago',
+};
 
 /// Radar de ofertas con filtros: descuento mínimo, tipo de promo, solo ofertas reales.
 class OfertasScreen extends ConsumerStatefulWidget {
@@ -64,7 +75,9 @@ class _OfertasScreenState extends ConsumerState<OfertasScreen> {
     final ajustes = ref.read(ajustesProvider);
     final usarCerca = _cerca && u.disponible;
     try {
-      final r = await ref.read(apiProvider).buscarOfertas(
+      final r = await ref
+          .read(apiProvider)
+          .buscarOfertas(
             categoriaId: _categoria,
             comercioId: widget.comercioId,
             lat: usarCerca ? u.lat : null,
@@ -172,7 +185,8 @@ class _OfertasScreenState extends ConsumerState<OfertasScreen> {
   }
 
   Widget _lista() {
-    if (_error != null && _items.isEmpty) return EstadoError(error: _error!, onReintentar: () => _cargar(reiniciar: true));
+    if (_error != null && _items.isEmpty)
+      return EstadoError(error: _error!, onReintentar: () => _cargar(reiniciar: true));
     if (_cargando && _items.isEmpty) return const CargandoLista();
     if (_items.isEmpty) {
       return const EstadoVacio(
@@ -188,7 +202,10 @@ class _OfertasScreenState extends ConsumerState<OfertasScreen> {
         padding: const EdgeInsets.only(top: 4, bottom: 24),
         itemCount: _items.length + (_hayMas ? 1 : 0),
         itemBuilder: (_, i) => i >= _items.length
-            ? const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()))
+            ? const Padding(
+                padding: EdgeInsets.all(16),
+                child: Center(child: CircularProgressIndicator()),
+              )
             : TarjetaOferta(oferta: _items[i]),
       ),
     );
@@ -228,7 +245,11 @@ class _OfertasScreenState extends ConsumerState<OfertasScreen> {
                   runSpacing: 6,
                   children: [
                     for (final e in _tipos.entries)
-                      ChoiceChip(label: Text(e.value), selected: tipo == e.key, onSelected: (_) => set(() => tipo = e.key)),
+                      ChoiceChip(
+                        label: Text(e.value),
+                        selected: tipo == e.key,
+                        onSelected: (_) => set(() => tipo = e.key),
+                      ),
                   ],
                 ),
                 SwitchListTile(

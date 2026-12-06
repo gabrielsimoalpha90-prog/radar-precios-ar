@@ -768,6 +768,11 @@ def cargar(salida: Path, fecha: dt.date, provincias_detalle: list[str]) -> dict:
         cur.execute("select ingesta.aplicar_snapshot(%s::date, %s::text[])", (fecha, provincias_detalle))
         stats = cur.fetchone()[0]
         log(f"  Listo en {time.time() - t0:.0f} s: {json.dumps(stats, ensure_ascii=False)}")
+        try:  # Gangas del día con los precios nuevos (y las ofertas online ya guardadas).
+            cur.execute("select ingesta.calcular_gangas(current_date)")
+            log(f"Gangas del día: {cur.fetchone()[0]}")
+        except Exception as e:  # noqa: BLE001 — no frena la carga de precios
+            log(f"No se pudieron calcular las gangas: {str(e).splitlines()[0][:160]}")
         cur.execute("select ingesta.tamano_base_mb()")
         despues = float(cur.fetchone()[0])
         log(f"Tamaño de la base después: {despues} MB")

@@ -88,7 +88,10 @@ class _SelectorUbicacionState extends ConsumerState<_SelectorUbicacion> {
           shrinkWrap: true,
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
           children: [
-            Text('¿Dónde buscamos precios?', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+            Text(
+              '¿Dónde buscamos precios?',
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+            ),
             const SizedBox(height: 6),
             Text(
               'Usamos tu ubicación solo para calcular distancias a los comercios. No se comparte con nadie.',
@@ -121,7 +124,10 @@ class _SelectorUbicacionState extends ConsumerState<_SelectorUbicacion> {
               ),
             ],
             const SizedBox(height: 20),
-            Text('O buscá tu localidad', style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+            Text(
+              'O buscá tu localidad',
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+            ),
             const SizedBox(height: 8),
             TextField(
               controller: _texto,
@@ -159,7 +165,10 @@ class _SelectorUbicacionState extends ConsumerState<_SelectorUbicacion> {
             if (_resultados.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: Text('Localidades: API Georef Argentina (datos oficiales).', style: Theme.of(context).textTheme.bodySmall),
+                child: Text(
+                  'Localidades: API Georef Argentina (datos oficiales).',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
               ),
             if (u.disponible) ...[
               const Divider(height: 32),

@@ -58,11 +58,13 @@ class ServicioPush {
       FirebaseMessaging.onBackgroundMessage(_mensajeEnSegundoPlano);
       FirebaseMessaging.onMessage.listen((m) {
         final n = m.notification;
-        _avisos.add(AvisoPush(
-          titulo: n?.title ?? 'Radar de Precios',
-          cuerpo: n?.body ?? '',
-          productoId: int.tryParse('${m.data['producto_id'] ?? ''}'),
-        ));
+        _avisos.add(
+          AvisoPush(
+            titulo: n?.title ?? 'Radar de Precios',
+            cuerpo: n?.body ?? '',
+            productoId: int.tryParse('${m.data['producto_id'] ?? ''}'),
+          ),
+        );
       });
       FirebaseMessaging.onMessageOpenedApp.listen(_abrir);
       final inicial = await FirebaseMessaging.instance.getInitialMessage();

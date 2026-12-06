@@ -21,8 +21,16 @@ final sucursalesCercanasProvider = FutureProvider.autoDispose.family<List<Sucurs
 );
 
 const _paleta = [
-  Color(0xFF1E88E5), Color(0xFFE53935), Color(0xFF43A047), Color(0xFFFB8C00), Color(0xFF8E24AA),
-  Color(0xFF00ACC1), Color(0xFF6D4C41), Color(0xFFD81B60), Color(0xFF3949AB), Color(0xFF7CB342),
+  Color(0xFF1E88E5),
+  Color(0xFFE53935),
+  Color(0xFF43A047),
+  Color(0xFFFB8C00),
+  Color(0xFF8E24AA),
+  Color(0xFF00ACC1),
+  Color(0xFF6D4C41),
+  Color(0xFFD81B60),
+  Color(0xFF3949AB),
+  Color(0xFF7CB342),
 ];
 
 Color colorComercio(int comercioId) => _paleta[comercioId.abs() % _paleta.length];
@@ -126,54 +134,60 @@ class _MapaScreenState extends ConsumerState<MapaScreen> {
                   ),
                   children: [
                     TileLayer(urlTemplate: Env.tilesUrl, userAgentPackageName: Env.appId, maxZoom: 19),
-                    CircleLayer(circles: [
-                      CircleMarker(
-                        point: centro,
-                        radius: radio * 1000.0,
-                        useRadiusInMeter: true,
-                        color: RadarColors.lime.withValues(alpha: 0.08),
-                        borderColor: RadarColors.navySoft.withValues(alpha: 0.5),
-                        borderStrokeWidth: 1.5,
-                      ),
-                    ]),
-                    MarkerLayer(markers: [
-                      for (final s in visibles)
-                        Marker(
-                          point: LatLng(s.lat, s.lng),
-                          width: 34,
-                          height: 34,
-                          child: GestureDetector(
-                            onTap: () => setState(() => _elegida = s),
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: colorComercio(s.comercioId),
-                                shape: BoxShape.circle,
-                                border: Border.all(color: Colors.white, width: _elegida?.id == s.id ? 3 : 2),
-                                boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 4)],
+                    CircleLayer(
+                      circles: [
+                        CircleMarker(
+                          point: centro,
+                          radius: radio * 1000.0,
+                          useRadiusInMeter: true,
+                          color: RadarColors.lime.withValues(alpha: 0.08),
+                          borderColor: RadarColors.navySoft.withValues(alpha: 0.5),
+                          borderStrokeWidth: 1.5,
+                        ),
+                      ],
+                    ),
+                    MarkerLayer(
+                      markers: [
+                        for (final s in visibles)
+                          Marker(
+                            point: LatLng(s.lat, s.lng),
+                            width: 34,
+                            height: 34,
+                            child: GestureDetector(
+                              onTap: () => setState(() => _elegida = s),
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: colorComercio(s.comercioId),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: Colors.white, width: _elegida?.id == s.id ? 3 : 2),
+                                  boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 4)],
+                                ),
+                                child: const Icon(Icons.storefront, size: 18, color: Colors.white),
                               ),
-                              child: const Icon(Icons.storefront, size: 18, color: Colors.white),
+                            ),
+                          ),
+                        Marker(
+                          point: centro,
+                          width: 22,
+                          height: 22,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: RadarColors.navy,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: RadarColors.lime, width: 4),
                             ),
                           ),
                         ),
-                      Marker(
-                        point: centro,
-                        width: 22,
-                        height: 22,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: RadarColors.navy,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: RadarColors.lime, width: 4),
-                          ),
-                        ),
-                      ),
-                    ]),
+                      ],
+                    ),
                     RichAttributionWidget(
                       attributions: [
                         TextSourceAttribution(
                           'Colaboradores de OpenStreetMap',
-                          onTap: () => launchUrl(Uri.parse('https://www.openstreetmap.org/copyright'),
-                              mode: LaunchMode.externalApplication),
+                          onTap: () => launchUrl(
+                            Uri.parse('https://www.openstreetmap.org/copyright'),
+                            mode: LaunchMode.externalApplication,
+                          ),
                         ),
                         const TextSourceAttribution('Sucursales: Precios Claros (SEPA)', prependCopyright: false),
                       ],
@@ -191,8 +205,10 @@ class _MapaScreenState extends ConsumerState<MapaScreen> {
                       color: Theme.of(context).colorScheme.errorContainer,
                       child: Padding(
                         padding: const EdgeInsets.all(12),
-                        child: Text('No se pudieron cargar las sucursales. Deslizá para reintentar.',
-                            style: TextStyle(color: Theme.of(context).colorScheme.onErrorContainer)),
+                        child: Text(
+                          'No se pudieron cargar las sucursales. Deslizá para reintentar.',
+                          style: TextStyle(color: Theme.of(context).colorScheme.onErrorContainer),
+                        ),
                       ),
                     ),
                   ),
@@ -232,10 +248,16 @@ class _MapaScreenState extends ConsumerState<MapaScreen> {
           itemBuilder: (_, i) {
             final s = sucursales[i];
             return ListTile(
-              leading: CircleAvatar(backgroundColor: colorComercio(s.comercioId), child: const Icon(Icons.storefront, color: Colors.white, size: 18)),
+              leading: CircleAvatar(
+                backgroundColor: colorComercio(s.comercioId),
+                child: const Icon(Icons.storefront, color: Colors.white, size: 18),
+              ),
               title: Text(s.comercio),
-              subtitle: Text([s.nombre, s.direccionCompleta].whereType<String>().where((x) => x.isNotEmpty).join(' · '),
-                  maxLines: 2, overflow: TextOverflow.ellipsis),
+              subtitle: Text(
+                [s.nombre, s.direccionCompleta].whereType<String>().where((x) => x.isNotEmpty).join(' · '),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
               trailing: Text(Formato.distancia(s.distanciaKm)),
               onTap: () {
                 Navigator.pop(context);
@@ -254,11 +276,11 @@ class _Cargando extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const Card(
-        child: Padding(
-          padding: EdgeInsets.all(10),
-          child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
-        ),
-      );
+    child: Padding(
+      padding: EdgeInsets.all(10),
+      child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+    ),
+  );
 }
 
 class _FichaSucursal extends StatelessWidget {
@@ -282,12 +304,17 @@ class _FichaSucursal extends StatelessWidget {
               children: [
                 CircleAvatar(radius: 6, backgroundColor: colorComercio(s.comercioId)),
                 const SizedBox(width: 8),
-                Expanded(child: Text(s.comercio, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
+                Expanded(
+                  child: Text(s.comercio, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                ),
                 Text(Formato.distancia(s.distanciaKm), style: t.bodyMedium),
               ],
             ),
             const SizedBox(height: 4),
-            Text([s.nombre, s.direccionCompleta].whereType<String>().where((x) => x.isNotEmpty).join(' · '), style: t.bodyMedium),
+            Text(
+              [s.nombre, s.direccionCompleta].whereType<String>().where((x) => x.isNotEmpty).join(' · '),
+              style: t.bodyMedium,
+            ),
             if (!s.detalle)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
@@ -300,14 +327,17 @@ class _FichaSucursal extends StatelessWidget {
                   child: FilledButton.icon(
                     icon: const Icon(Icons.local_offer_outlined),
                     label: const Text('Ver ofertas'),
-                    onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SucursalScreen(sucursal: s))),
+                    onPressed: () => Navigator.of(
+                      context,
+                    ).push(MaterialPageRoute<void>(builder: (_) => SucursalScreen(sucursal: s))),
                   ),
                 ),
                 const SizedBox(width: 8),
                 OutlinedButton.icon(
                   icon: const Icon(Icons.directions),
                   label: const Text('Ir'),
-                  onPressed: () => launchUrl(EnlacesCompra.comoLlegar(s.lat, s.lng), mode: LaunchMode.externalApplication),
+                  onPressed: () =>
+                      launchUrl(EnlacesCompra.comoLlegar(s.lat, s.lng), mode: LaunchMode.externalApplication),
                 ),
               ],
             ),
