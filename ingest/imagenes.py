@@ -19,6 +19,7 @@ from sepa import USER_AGENT, conectar, log, resumen  # noqa: E402
 
 LIMITE = int(os.environ.get("LIMITE_IMAGENES", "800"))
 PAUSA = float(os.environ.get("PAUSA_OFF", "0.75"))  # ~80 consultas por minuto (límite de OFF: 100)
+TIEMPO_MAX = float(os.environ.get("TIEMPO_MAX_MIN", "22")) * 60  # corta antes del límite del workflow
 
 
 def foto(sesion: requests.Session, ean: str) -> str | None:
@@ -53,20 +54,28 @@ def main() -> int:
     sesion = requests.Session()
     sesion.headers["User-Agent"] = USER_AGENT
     lote, encontradas, guardadas = [], 0, 0
+    inicio = time.time()
     for i, (pid, ean) in enumerate(pendientes, 1):
+        if time.time() - inicio > TIEMPO_MAX:
+            log("Se alcanzó el tiempo máximo: el resto queda para la próxima corrida.")
+            break
         url = foto(sesion, ean)
         encontradas += 1 if url else 0
         lote.append({"producto_id": pid, "imagen_url": url})
-        if len(lote) >= 100 or i == len(pendientes):
+        if len(lote) >= 50 or i == len(pendientes):
             with con.cursor() as cur:
                 cur.execute("select ingesta.guardar_imagenes(%s::jsonb)", (json.dumps(lote),))
                 guardadas += cur.fetchone()[0]
             log(f"  {i}/{len(pendientes)} revisados, {encontradas} con foto")
             lote = []
         time.sleep(PAUSA)
+    if lote:
+        with con.cursor() as cur:
+            cur.execute("select ingesta.guardar_imagenes(%s::jsonb)", (json.dumps(lote),))
+            guardadas += cur.fetchone()[0]
     con.close()
-    resumen(f"## Fotos de productos\n\nRevisados: {len(pendientes)} · con foto: {encontradas}")
-    log(f"Listo: {encontradas} fotos nuevas de {len(pendientes)} productos ({guardadas} filas actualizadas).")
+    resumen(f"## Fotos de productos\n\nCon foto nueva: {encontradas}")
+    log(f"Listo: {encontradas} fotos nuevas ({guardadas} productos revisados).")
     return 0
 
 
