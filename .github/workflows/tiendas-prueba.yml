@@ -1,0 +1,21 @@
+# Prueba manual: qué tiendas responden a una búsqueda pública y qué datos traen.
+name: tiendas-prueba
+on:
+  workflow_dispatch:
+    inputs:
+      busqueda:
+        description: 'Texto a buscar'
+        type: string
+        default: 'perfume'
+permissions:
+  contents: read
+jobs:
+  probar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - run: pip install requests
+      - env:
+          BUSQUEDA: ${{ inputs.busqueda }}
+        run: python tools/probar_tiendas.py "$BUSQUEDA"
