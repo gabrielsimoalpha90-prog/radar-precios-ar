@@ -1,0 +1,83 @@
+# Carga diaria de precios oficiales SEPA (Precios Claros) en Supabase.
+#
+# No usa secretos de GitHub: pide a la Edge Function `boveda` una contraseña nueva
+# para el rol `sepa_ingestor`, presentando el token OIDC firmado por GitHub.
+name: sepa-ingesta
+
+on:
+  schedule:
+    - cron: '17 21 * * *'   # 18:17 en Argentina (el archivo del día suele salir a la tarde)
+    - cron: '43 11 * * *'   # 08:43, por si el del día anterior salió tarde
+  workflow_dispatch:
+    inputs:
+      forzar:
+        description: 'Recargar aunque esa fecha ya esté en la base'
+        type: boolean
+        default: false
+      fecha:
+        description: 'Fecha a cargar (AAAA-MM-DD). Vacío = la más reciente'
+        type: string
+        default: ''
+      sin_carga:
+        description: 'Solo procesar, sin tocar la base'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: sepa-ingesta
+  cancel-in-progress: false
+
+env:
+  SUPABASE_URL: https://estcvpmrqingzmuztbfq.supabase.co
+  # Clave pública (anon). Va dentro de la app; los datos los protegen las políticas RLS.
+  SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVzdGN2cG1ycWluZ3ptdXp0YmZxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY1MTQ3MTQsImV4cCI6MjExMjA5MDcxNH0.OLD4i98OgBylPSoPh-YOxMjI_4zTNSb9w-ztAy6cQgU
+
+jobs:
+  ingesta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: ingest/requirements.txt
+
+      - name: Dependencias
+        run: pip install -r ingest/requirements.txt
+
+      - name: Credencial temporal de la base (bóveda)
+        if: ${{ inputs.sin_carga != true }}
+        run: |
+          set -euo pipefail
+          OIDC=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=radar-precios-ar-supabase" | jq -r .value)
+          RESP=$(curl -sS -X POST "$SUPABASE_URL/functions/v1/boveda" \
+            -H "x-github-oidc: $OIDC" -H "Content-Type: application/json" \
+            -d '{"accion":"credencial_ingesta"}')
+          PW=$(echo "$RESP" | jq -r '.password // empty')
+          if [ -z "$PW" ]; then
+            echo "La bóveda no entregó la credencial: $(echo "$RESP" | jq -c 'del(.password)')"
+            exit 1
+          fi
+          echo "::add-mask::$PW"
+          echo "PGPASSWORD=$PW" >> "$GITHUB_ENV"
+
+      - name: Ingesta SEPA
+        env:
+          FORZAR: ${{ inputs.forzar }}
+          FECHA: ${{ inputs.fecha }}
+          SIN_CARGA: ${{ inputs.sin_carga }}
+        run: |
+          ARGS=()
+          if [ "$FORZAR" = "true" ]; then ARGS+=(--forzar); fi
+          if [ -n "$FECHA" ]; then ARGS+=(--fecha "$FECHA"); fi
+          if [ "$SIN_CARGA" = "true" ]; then ARGS+=(--sin-carga); fi
+          df -h . | tail -1
+          python ingest/sepa.py "${ARGS[@]}"
