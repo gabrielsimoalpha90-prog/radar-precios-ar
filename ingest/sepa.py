@@ -272,14 +272,33 @@ def recurso_mas_reciente(fecha_pedida: dt.date | None) -> tuple[dt.date, str, st
     recursos = r.json()["result"]["resources"]
     candidatos = []
     for rec in recursos:
-        nombre = rec.get("name") or ""
-        url = rec.get("url") or ""
-        m = re.search(r"(\d{4}-\d{2}-\d{2})", nombre)
-        if not m or not url.lower().endswith(".zip"):
+        nombre = normalizar_espacios(rec.get("name"))
+        url = (rec.get("url") or "").strip()
+        textos = " ".join(normalizar_espacios(str(rec.get(k) or "")) for k in ("name", "description", "url"))
+        es_zip = ".zip" in url.lower() or (rec.get("format") or "").lower() == "zip"
+        if not es_zip or "sepa" not in textos.lower():
             continue
-        fecha = dt.date.fromisoformat(m.group(1))
-        candidatos.append((fecha, url, nombre))
+        m = re.search(r"(\d{4})-(\d{2})-(\d{2})", textos) or re.search(r"(\d{2})/(\d{2})/(\d{4})", textos)
+        fecha = None
+        if m and len(m.group(1)) == 4:
+            fecha = dt.date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        elif m:
+            fecha = dt.date(int(m.group(3)), int(m.group(2)), int(m.group(1)))
+        if fecha is None:
+            # Sin fecha en el nombre: se usa el día de la semana del archivo y su última modificación.
+            modif = (rec.get("last_modified") or rec.get("created") or "")[:10]
+            dia = re.search(r"sepa_(lunes|martes|miercoles|jueves|viernes|sabado|domingo)", sin_acentos(textos).lower())
+            if modif and dia:
+                fecha = dt.date.fromisoformat(modif)
+                objetivo = DIAS.index(dia.group(1))
+                while fecha.weekday() != objetivo:
+                    fecha -= dt.timedelta(days=1)
+        if fecha:
+            candidatos.append((fecha, url, nombre or url.rsplit("/", 1)[-1]))
     if not candidatos:
+        for rec in recursos[:12]:
+            log(f"  recurso: name={rec.get('name')!r} url={rec.get('url')!r} format={rec.get('format')!r} "
+                f"modif={rec.get('last_modified')!r}")
         raise SystemExit("El portal no lista archivos diarios de SEPA.")
     candidatos.sort(reverse=True)
     log("Archivos disponibles: " + ", ".join(f"{f.isoformat()}" for f, _, _ in candidatos))
