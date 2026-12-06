@@ -1,9 +1,12 @@
-# Ofertas de las tiendas online (una vez por día, unos 5 minutos) y gangas del día.
+# Ofertas de las tiendas online (tres veces por día, unos 5 minutos cada vez) y gangas del día.
+# En la app, la búsqueda en tiendas online consulta los precios en vivo; esto mantiene al día las gangas.
 name: feeds
 
 on:
   schedule:
     - cron: '47 10 * * *'   # 07:47 en Argentina
+    - cron: '47 16 * * *'   # 13:47
+    - cron: '47 22 * * *'   # 19:47
   workflow_dispatch:
 
 permissions:

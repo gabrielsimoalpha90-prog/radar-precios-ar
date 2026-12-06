@@ -22,7 +22,8 @@ class AppShell extends ConsumerStatefulWidget {
   ConsumerState<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends ConsumerState<AppShell> {
+class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver {
+  DateTime _actualizado = DateTime.now();
   final List<StreamSubscription<Object>> _subs = [];
 
   static const _pantallas = [InicioScreen(), CategoriasScreen(), BuscarScreen(), FavoritosScreen(), CuentaScreen()];
@@ -30,6 +31,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) => _alIniciar());
   }
 
@@ -106,7 +108,23 @@ class _AppShellState extends ConsumerState<AppShell> {
   }
 
   @override
+  /// Al volver a la app después de un rato, se piden los precios de nuevo (no hace falta tirar para actualizar).
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState estado) {
+    if (estado != AppLifecycleState.resumed) return;
+    if (DateTime.now().difference(_actualizado) < const Duration(minutes: 30)) return;
+    _actualizado = DateTime.now();
+    ref.invalidate(estadoDatosProvider);
+    ref.invalidate(radarProvider);
+    ref.invalidate(gangasProvider);
+    ref.invalidate(promosDelDiaProvider);
+    unawaited(ref.read(favoritosProvider.notifier).refrescar());
+    unawaited(ref.read(favoritosOnlineProvider.notifier).actualizarPrecios().then((_) {}).catchError((_) {}));
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     for (final s in _subs) {
       s.cancel();
     }
