@@ -104,6 +104,36 @@ def provincia_iso(valor: str | None) -> str | None:
     return PROVINCIAS_ISO.get(clave)
 
 
+# Capitales y ciudades grandes: se usan solo si la sucursal no informa su provincia.
+REFERENCIAS_PROVINCIA = [
+    ("AR-C", -34.6037, -58.3816), ("AR-B", -34.9215, -57.9545), ("AR-B", -38.0055, -57.5426),
+    ("AR-B", -38.7183, -62.2663), ("AR-B", -34.7, -58.6), ("AR-B", -34.45, -58.9), ("AR-B", -36.8927, -60.3225),
+    ("AR-K", -28.4696, -65.7795), ("AR-H", -27.4512, -58.9866), ("AR-U", -43.3002, -65.1023),
+    ("AR-U", -45.8641, -67.4966), ("AR-X", -31.4201, -64.1888), ("AR-X", -33.1232, -64.3493),
+    ("AR-X", -32.4075, -63.2402), ("AR-X", -31.4271, -62.0827), ("AR-X", -31.2453, -64.4625),
+    ("AR-W", -27.4692, -58.8306), ("AR-E", -31.7319, -60.5238), ("AR-E", -32.4846, -58.2321),
+    ("AR-P", -26.1775, -58.1781), ("AR-Y", -24.1858, -65.2995), ("AR-L", -36.6167, -64.2833),
+    ("AR-F", -29.4131, -66.8558), ("AR-M", -32.8895, -68.8458), ("AR-M", -34.6177, -68.3301),
+    ("AR-N", -27.3671, -55.8961), ("AR-Q", -38.9516, -68.0591), ("AR-R", -40.8135, -62.9967),
+    ("AR-R", -41.1335, -71.3103), ("AR-R", -39.0333, -67.5833), ("AR-A", -24.7821, -65.4232),
+    ("AR-J", -31.5375, -68.5364), ("AR-D", -33.2950, -66.3356), ("AR-D", -33.6757, -65.4578),
+    ("AR-Z", -51.6230, -69.2168), ("AR-S", -31.6107, -60.6973), ("AR-S", -32.9468, -60.6393),
+    ("AR-S", -29.15, -59.65), ("AR-G", -27.7951, -64.2615), ("AR-V", -54.8019, -68.3030),
+    ("AR-V", -53.7877, -67.7097), ("AR-T", -26.8083, -65.2176),
+]
+
+
+def provincia_por_coordenadas(lat: float | None, lng: float | None) -> str | None:
+    if lat is None or lng is None:
+        return None
+    mejor, dist = None, 1e9
+    for codigo, plat, plng in REFERENCIAS_PROVINCIA:
+        d = math.hypot(lat - plat, (lng - plng) * math.cos(math.radians(lat)))
+        if d < dist:
+            mejor, dist = codigo, d
+    return mejor if dist < 3.0 else None
+
+
 def ean_normalizado(codigo: str | None) -> str | None:
     """Mismo criterio que la app y la función producto_por_ean: UPC-A → EAN-13."""
     c = re.sub(r"\D", "", codigo or "")
@@ -438,14 +468,16 @@ def procesar(carpeta: Path, trabajo: Path, provincias_detalle: list[str]) -> dic
         if lat is not None and lng is not None and not (-56 <= lat <= -21 and -74 <= lng <= -53):
             lat, lng = None, None  # coordenadas fuera de Argentina: no se inventan
         direccion = normalizar_espacios(f"{calle or ''} {numero or ''}") or None
-        if direccion and direccion.lower().endswith(" s/n"):
-            direccion = direccion
+        loc = None if normalizar_espacios(loc) in ("", "-", ".", "0") else loc
+        provincia = provincia_iso(prov) or provincia_iso(loc) or provincia_por_coordenadas(lat, lng)
+        if not provincia_iso(prov):
+            est["provincias_inferidas"] = est.get("provincias_inferidas", 0) + (1 if provincia else 0)
         filas_suc[(idc, idb, ids)] = {
             "fila": [idc, idb, ids, titulo(nombre) or None, normalizar_espacios(tipo) or None, titulo(direccion) or None,
-                     titulo(barrio) or None, normalizar_espacios(cp) or None, titulo(loc) or None, provincia_iso(prov),
+                     titulo(barrio) or None, normalizar_espacios(cp) or None, titulo(loc) or None, provincia,
                      lat, lng, json.dumps(horarios, ensure_ascii=False) if horarios else None,
                      normalizar_espacios(obs) or None],
-            "prov": provincia_iso(prov), "lat": lat, "lng": lng,
+            "prov": provincia, "lat": lat, "lng": lng,
         }
     est["sucursales"] = len(filas_suc)
     db.execute("create or replace table suc (id_comercio varchar, id_bandera varchar, id_sucursal varchar, prov varchar, lat double, lng double)")
