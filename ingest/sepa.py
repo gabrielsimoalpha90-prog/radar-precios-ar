@@ -123,6 +123,14 @@ REFERENCIAS_PROVINCIA = [
 ]
 
 
+def distancia_a_provincia(lat: float, lng: float, codigo: str) -> float:
+    """Distancia (en grados aprox.) al punto de referencia más cercano de esa provincia."""
+    puntos = [(plat, plng) for c, plat, plng in REFERENCIAS_PROVINCIA if c == codigo]
+    if not puntos:
+        return 0.0
+    return min(math.hypot(lat - a, (lng - b) * math.cos(math.radians(lat))) for a, b in puntos)
+
+
 def provincia_por_coordenadas(lat: float | None, lng: float | None) -> str | None:
     if lat is None or lng is None:
         return None
@@ -469,9 +477,14 @@ def procesar(carpeta: Path, trabajo: Path, provincias_detalle: list[str]) -> dic
             lat, lng = None, None  # coordenadas fuera de Argentina: no se inventan
         direccion = normalizar_espacios(f"{calle or ''} {numero or ''}") or None
         loc = None if normalizar_espacios(loc) in ("", "-", ".", "0") else loc
-        provincia = provincia_iso(prov) or provincia_iso(loc) or provincia_por_coordenadas(lat, lng)
-        if not provincia_iso(prov):
-            est["provincias_inferidas"] = est.get("provincias_inferidas", 0) + (1 if provincia else 0)
+        informada = provincia_iso(prov)
+        por_coord = provincia_por_coordenadas(lat, lng)
+        provincia = informada or provincia_iso(loc) or por_coord
+        if informada and por_coord and informada != por_coord and distancia_a_provincia(lat, lng, informada) > 2.5:
+            provincia = por_coord  # la provincia informada no coincide con las coordenadas (error de origen)
+            est["provincias_corregidas"] = est.get("provincias_corregidas", 0) + 1
+        elif not informada and provincia:
+            est["provincias_inferidas"] = est.get("provincias_inferidas", 0) + 1
         filas_suc[(idc, idb, ids)] = {
             "fila": [idc, idb, ids, titulo(nombre) or None, normalizar_espacios(tipo) or None, titulo(direccion) or None,
                      titulo(barrio) or None, normalizar_espacios(cp) or None, titulo(loc) or None, provincia,
@@ -530,11 +543,11 @@ def procesar(carpeta: Path, trabajo: Path, provincias_detalle: list[str]) -> dic
         create or replace table base as
         with x as (
           select c.id_comercio, c.id_bandera, c.id_sucursal, e.ean, c.descripcion, c.marca, c.cantidad, c.unidad, c.lista,
-                 case when c.p1 > c.lista * 0.25 and c.p1 < c.lista * 0.999 then c.p1 end p1,
-                 case when c.p1 > c.lista * 0.25 and c.p1 < c.lista * 0.999
+                 case when c.p1 >= c.lista * 0.35 and c.p1 < c.lista * 0.999 then c.p1 end p1,
+                 case when c.p1 >= c.lista * 0.35 and c.p1 < c.lista * 0.999
                       then coalesce(regexp_replace(c.l1, '\\s+', ' ', 'g'), 'Precio promocional') end l1,
-                 case when c.p2 > c.lista * 0.25 and c.p2 < c.lista * 0.999 then c.p2 end p2,
-                 case when c.p2 > c.lista * 0.25 and c.p2 < c.lista * 0.999
+                 case when c.p2 >= c.lista * 0.35 and c.p2 < c.lista * 0.999 then c.p2 end p2,
+                 case when c.p2 >= c.lista * 0.35 and c.p2 < c.lista * 0.999
                       then coalesce(regexp_replace(c.l2, '\\s+', ' ', 'g'), 'Precio promocional') end l2
             from crudo c join eanmap e using (id_producto)
         )
@@ -545,8 +558,9 @@ def procesar(carpeta: Path, trabajo: Path, provincias_detalle: list[str]) -> dic
     db.execute("""
         update base set l1 = left(trim(l1), 300), l2 = left(trim(l2), 300);
         create or replace table med as select ean, median(lista) m, count(*) n from base group by ean;
-        delete from base b using med where med.ean = b.ean and med.n >= 3
-           and (b.lista < med.m * 0.25 or b.lista > med.m * 4);
+        delete from base b using med where med.ean = b.ean and (
+             (med.n >= 5 and (b.lista < med.m * 0.4 or b.lista > med.m * 2.5))
+          or (med.n between 3 and 4 and (b.lista < med.m * 0.25 or b.lista > med.m * 4)));
     """)
     db.execute("""
         create or replace table pr as
