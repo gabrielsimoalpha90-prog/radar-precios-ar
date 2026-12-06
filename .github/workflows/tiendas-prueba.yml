@@ -11,6 +11,10 @@ on:
         description: 'Dominios separados por coma'
         type: string
         default: ''
+      pistas:
+        description: 'Mostrar pistas de API en la portada'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -23,4 +27,5 @@ jobs:
       - env:
           BUSQUEDA: ${{ inputs.busqueda }}
           TIENDAS: ${{ inputs.tiendas }}
+          PISTAS: ${{ inputs.pistas && '1' || '' }}
         run: python tools/probar_tiendas.py "$BUSQUEDA"

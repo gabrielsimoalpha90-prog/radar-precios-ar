@@ -148,6 +148,11 @@ def probar(dom):
                 return out
             intentos.append(f'{res["api"]}:{res.get("estado", res.get("n"))}')
     out["sin_api"] = intentos
+    if os.environ.get("PISTAS"):
+        # Buscadores externos que la web usa desde el navegador (Algolia, Doofinder, etc.) y rutas de API.
+        rx = r"https?://[^\"'\s<>]*(?:api|search|algolia|doofinder|searchanise|klevu|empathy|bloomreach|constructor|graphql)[^\"'\s<>]{0,80}"
+        out["pistas"] = sorted(set(re.findall(rx, html, re.I)))[:15]
+        out["scripts"] = sorted(set(re.findall(r"<script[^>]+src=\"([^\"]+)\"", html)))[:12]
     return out
 
 
@@ -162,6 +167,9 @@ for x in res:
                       f'{y.get("ms")}ms {json.dumps(y.get("ejemplo"), ensure_ascii=False)}')
     else:
         lineas.append(f'NO    {x["dominio"]:38} {x.get("plataforma","")} portada={x.get("portada")} {x.get("sin_api", "")}')
+        for k in ("pistas", "scripts"):
+            for u in x.get(k) or []:
+                lineas.append(f'      {k}: {u}')
 texto = "\n".join(lineas)
 print(texto)
 with open(os.environ.get("GITHUB_STEP_SUMMARY", "/dev/null"), "a") as f:
