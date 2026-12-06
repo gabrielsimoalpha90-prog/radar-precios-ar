@@ -293,16 +293,41 @@ class ChipInfo extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icono != null) ...[Icon(icono, size: 13, color: c), const SizedBox(width: 4)],
-          Text(texto, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: c)),
+          Flexible(
+            child: Text(
+              texto,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: c),
+            ),
+          ),
         ],
       ),
     );
   }
 }
 
+/// Acorta las leyendas que informan los comercios ("… - Vigencia: Desde … Hasta el 13/12/2026 - Stock: …").
+String leyendaCorta(String leyenda) {
+  var t = leyenda.replaceAll(RegExp(r'\s+'), ' ').trim();
+  final hasta = RegExp(r'(?:hasta|al)(?: el)? (\d{1,2}/\d{1,2})/\d{2,4}', caseSensitive: false)
+      .allMatches(t)
+      .map((m) => m.group(1))
+      .lastOrNull;
+  t = t
+      .replaceAll(RegExp(r'\s*[-.,]?\s*Stock:.*$', caseSensitive: false), '')
+      .replaceAll(RegExp(r'\s*[-.,]?\s*Vigencia:?.*$', caseSensitive: false), '')
+      .replaceAll(RegExp(r'\s*v[aá]lida desde.*$', caseSensitive: false), '')
+      .replaceAll(RegExp(r'\s*hasta agotar.*$', caseSensitive: false), '')
+      .replaceAll(RegExp(r'[\s.,;-]+$'), '')
+      .trim();
+  if (t.isEmpty || RegExp(r'^promo [a-z]$', caseSensitive: false).hasMatch(t)) t = 'Promo';
+  return hasta == null ? t : '$t · hasta $hasta';
+}
+
 String textoPromo(Promo p, int lista) {
   final leyenda = p.leyenda;
-  if (leyenda != null && leyenda.isNotEmpty) return leyenda;
+  if (leyenda != null && leyenda.isNotEmpty) return leyendaCorta(leyenda);
   final pct = p.descuentoPct(lista);
   return pct >= 1 ? '-${pct.round()} %' : 'Promo';
 }

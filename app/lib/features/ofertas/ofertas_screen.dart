@@ -1,0 +1,269 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../data/models.dart';
+import '../../state/providers.dart';
+import '../../widgets/comunes.dart';
+import '../../widgets/tarjetas_oferta.dart';
+import '../lista/lista_screen.dart';
+
+const _ordenes = {'descuento': 'Mayor descuento', 'ahorro': 'Más ahorro en \$', 'precio': 'Menor precio', 'cercania': 'Más cerca'};
+const _tipos = {null: 'Todas', 'directo': 'Precio rebajado', 'grupo': '2x1 y similares', 'umbral': 'Por cantidad', 'condicional': 'Con medio de pago'};
+
+/// Radar de ofertas con filtros: descuento mínimo, tipo de promo, solo ofertas reales.
+class OfertasScreen extends ConsumerStatefulWidget {
+  const OfertasScreen({super.key, this.comercioId, this.titulo});
+
+  final int? comercioId;
+  final String? titulo;
+
+  @override
+  ConsumerState<OfertasScreen> createState() => _OfertasScreenState();
+}
+
+class _OfertasScreenState extends ConsumerState<OfertasScreen> {
+  final _scroll = ScrollController();
+  final List<Oferta> _items = [];
+  String _orden = 'descuento';
+  String? _tipo;
+  double _descuentoMin = 10;
+  bool _soloReales = false;
+  bool _cerca = true;
+  int? _categoria;
+  bool _cargando = false;
+  bool _hayMas = true;
+  Object? _error;
+  int _pedido = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _cargar();
+    _scroll.addListener(() {
+      if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 400 && _hayMas && !_cargando) _cargar();
+    });
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  Future<void> _cargar({bool reiniciar = false}) async {
+    final pedido = ++_pedido;
+    if (reiniciar) {
+      _items.clear();
+      _hayMas = true;
+    }
+    setState(() {
+      _cargando = true;
+      _error = null;
+    });
+    final u = ref.read(ubicacionProvider);
+    final ajustes = ref.read(ajustesProvider);
+    final usarCerca = _cerca && u.disponible;
+    try {
+      final r = await ref.read(apiProvider).buscarOfertas(
+            categoriaId: _categoria,
+            comercioId: widget.comercioId,
+            lat: usarCerca ? u.lat : null,
+            lng: usarCerca ? u.lng : null,
+            radioKm: ajustes.radioKm,
+            descuentoMin: _descuentoMin,
+            tipo: _tipo,
+            soloReales: _soloReales,
+            condicionales: ajustes.incluirCondicionales || _tipo == 'condicional',
+            orden: _orden == 'cercania' && !usarCerca ? 'descuento' : _orden,
+            offset: _items.length,
+          );
+      if (!mounted || pedido != _pedido) return;
+      setState(() {
+        _items.addAll(r);
+        _hayMas = r.length == 40;
+        _cargando = false;
+      });
+    } catch (e) {
+      if (!mounted || pedido != _pedido) return;
+      setState(() {
+        _error = e;
+        _cargando = false;
+      });
+    }
+  }
+
+  void _cambiar(VoidCallback f) {
+    setState(f);
+    _cargar(reiniciar: true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final u = ref.watch(ubicacionProvider);
+    final categorias = ref.watch(categoriasProvider).valueOrNull ?? const <Categoria>[];
+    ref.listen(ajustesProvider.select((a) => (a.radioKm, a.incluirCondicionales)), (_, _) => _cargar(reiniciar: true));
+    ref.listen(ubicacionProvider.select((x) => (x.lat, x.lng)), (_, _) => _cargar(reiniciar: true));
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.titulo ?? 'Ofertas'),
+        actions: [
+          IconButton(tooltip: 'Filtros', icon: const Icon(Icons.tune), onPressed: () => _filtros(categorias)),
+          const BotonMiLista(),
+        ],
+      ),
+      body: Column(
+        children: [
+          if (widget.comercioId == null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: SegmentedButton<bool>(
+                      segments: const [
+                        ButtonSegment(value: true, label: Text('Cerca'), icon: Icon(Icons.near_me_outlined)),
+                        ButtonSegment(value: false, label: Text('Todo el país'), icon: Icon(Icons.public)),
+                      ],
+                      selected: {_cerca && u.disponible},
+                      onSelectionChanged: (s) => _cambiar(() => _cerca = s.first),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (_cerca && u.disponible && widget.comercioId == null)
+            const Padding(padding: EdgeInsets.fromLTRB(0, 8, 0, 0), child: SelectorRadio()),
+          SizedBox(
+            height: 48,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              children: [
+                for (final e in _ordenes.entries)
+                  if (e.key != 'cercania' || (_cerca && u.disponible))
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: ChoiceChip(
+                        label: Text(e.value),
+                        selected: _orden == e.key,
+                        onSelected: (_) => _cambiar(() => _orden = e.key),
+                      ),
+                    ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+            child: Text(
+              [
+                'Desde ${_descuentoMin.round()} % de descuento',
+                if (_tipo != null) _tipos[_tipo]!,
+                if (_soloReales) 'solo más baratas que lo habitual',
+                if (_categoria != null) categorias.where((c) => c.id == _categoria).firstOrNull?.nombre,
+              ].whereType<String>().join(' · '),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+          Expanded(child: _lista()),
+        ],
+      ),
+    );
+  }
+
+  Widget _lista() {
+    if (_error != null && _items.isEmpty) return EstadoError(error: _error!, onReintentar: () => _cargar(reiniciar: true));
+    if (_cargando && _items.isEmpty) return const CargandoLista();
+    if (_items.isEmpty) {
+      return const EstadoVacio(
+        icono: Icons.local_offer_outlined,
+        titulo: 'No hay ofertas con estos filtros',
+        mensaje: 'Probá con un radio más grande, menos descuento mínimo o buscá en todo el país.',
+      );
+    }
+    return RefreshIndicator(
+      onRefresh: () => _cargar(reiniciar: true),
+      child: ListView.builder(
+        controller: _scroll,
+        padding: const EdgeInsets.only(top: 4, bottom: 24),
+        itemCount: _items.length + (_hayMas ? 1 : 0),
+        itemBuilder: (_, i) => i >= _items.length
+            ? const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()))
+            : TarjetaOferta(oferta: _items[i]),
+      ),
+    );
+  }
+
+  Future<void> _filtros(List<Categoria> categorias) async {
+    var descuento = _descuentoMin;
+    var tipo = _tipo;
+    var reales = _soloReales;
+    var categoria = _categoria;
+    final aplicar = await showModalBottomSheet<bool>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) => StatefulBuilder(
+        builder: (context, set) => SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Filtros', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 12),
+                Text('Descuento mínimo: ${descuento.round()} %'),
+                Slider(
+                  value: descuento,
+                  min: 0,
+                  max: 60,
+                  divisions: 12,
+                  label: '${descuento.round()} %',
+                  onChanged: (v) => set(() => descuento = v),
+                ),
+                const Text('Tipo de promoción'),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final e in _tipos.entries)
+                      ChoiceChip(label: Text(e.value), selected: tipo == e.key, onSelected: (_) => set(() => tipo = e.key)),
+                  ],
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: reales,
+                  onChanged: (v) => set(() => reales = v),
+                  title: const Text('Solo ofertas reales'),
+                  subtitle: const Text('Más baratas que el precio típico del último mes'),
+                ),
+                DropdownButtonFormField<int?>(
+                  initialValue: categoria,
+                  decoration: const InputDecoration(labelText: 'Categoría'),
+                  items: [
+                    const DropdownMenuItem<int?>(value: null, child: Text('Todas')),
+                    for (final c in categorias) DropdownMenuItem<int?>(value: c.id, child: Text(c.nombre)),
+                  ],
+                  onChanged: (v) => set(() => categoria = v),
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Aplicar')),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (aplicar != true) return;
+    _cambiar(() {
+      _descuentoMin = descuento;
+      _tipo = tipo;
+      _soloReales = reales;
+      _categoria = categoria;
+    });
+  }
+}

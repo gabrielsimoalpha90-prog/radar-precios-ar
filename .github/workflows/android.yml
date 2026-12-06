@@ -1,0 +1,132 @@
+# Compila la app Android (APK para instalar directo y AAB para Google Play) y la publica
+# como release del repo. La clave de firma vive en la bóveda de Supabase: se crea en la
+# primera compilación y después se reutiliza, así cada versión nueva instala encima de la anterior.
+name: android
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Versión visible (ej. 1.0.1). Vacío = la de pubspec.yaml'
+        type: string
+        default: ''
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - '.github/workflows/android.yml'
+
+permissions:
+  contents: write
+  id-token: write
+
+concurrency:
+  group: android
+  cancel-in-progress: true
+
+env:
+  SUPABASE_URL: https://estcvpmrqingzmuztbfq.supabase.co
+  # Clave pública (anon): va dentro de la app; los datos los protegen las políticas RLS.
+  SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVzdGN2cG1ycWluZ3ptdXp0YmZxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY1MTQ3MTQsImV4cCI6MjExMjA5MDcxNH0.OLD4i98OgBylPSoPh-YOxMjI_4zTNSb9w-ztAy6cQgU
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.2
+          cache: true
+
+      - name: Versión
+        env:
+          VERSION_PEDIDA: ${{ inputs.version }}
+        run: |
+          BASE=$(sed -n 's/^version: *\([0-9.]*\).*/\1/p' app/pubspec.yaml)
+          VERSION="${VERSION_PEDIDA:-$BASE}"
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "Versión inválida: $VERSION"; exit 1; fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "NUMERO=${{ github.run_number }}" >> "$GITHUB_ENV"
+          echo "Versión $VERSION (compilación ${{ github.run_number }})"
+
+      - name: Dependencias
+        working-directory: app
+        run: flutter pub get
+
+      - name: Análisis y pruebas
+        working-directory: app
+        run: |
+          flutter analyze --no-fatal-infos
+          flutter test
+
+      - name: Clave de firma (bóveda)
+        run: |
+          set -euo pipefail
+          OIDC=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=radar-precios-ar-supabase" | jq -r .value)
+          pedir() {
+            curl -sS -X POST "$SUPABASE_URL/functions/v1/boveda" \
+              -H "x-github-oidc: $OIDC" -H "Content-Type: application/json" -d @-
+          }
+          leer() { jq -n '{accion:"obtener", clave:"android_firma"}' | pedir | jq -r '.valor // empty'; }
+          FIRMA=$(leer)
+          if [ -z "$FIRMA" ]; then
+            echo "Primera compilación: se crea la clave de firma y se guarda en la bóveda."
+            PW=$(openssl rand -hex 24)
+            keytool -genkeypair -keystore /tmp/radar.jks -storetype PKCS12 -alias radar -keyalg RSA -keysize 4096 \
+              -validity 10000 -storepass "$PW" -keypass "$PW" \
+              -dname "CN=Radar de Precios AR, O=Radar de Precios, C=AR" >/dev/null
+            jq -n --arg pw "$PW" --arg ks "$(base64 -w0 /tmp/radar.jks)" \
+              '{accion:"guardar_si_falta", clave:"android_firma", valor:({pw:$pw, ks:$ks} | tojson)}' | pedir | jq -c .
+            rm -f /tmp/radar.jks
+            FIRMA=$(leer)
+          fi
+          if [ -z "$FIRMA" ]; then echo "No se pudo obtener la clave de firma."; exit 1; fi
+          PW=$(echo "$FIRMA" | jq -r .pw)
+          echo "::add-mask::$PW"
+          echo "$FIRMA" | jq -r .ks | base64 -d > app/android/app/radar.jks
+          printf 'storeFile=radar.jks\nstorePassword=%s\nkeyAlias=radar\nkeyPassword=%s\n' "$PW" "$PW" > app/android/key.properties
+          keytool -list -keystore app/android/app/radar.jks -storepass "$PW" | grep -i "SHA-256\|SHA256" || true
+
+      - name: Configuración de la app
+        run: |
+          mkdir -p app/env
+          jq -n --arg u "$SUPABASE_URL" --arg k "$SUPABASE_ANON_KEY" --arg v "$VERSION" \
+            '{SUPABASE_URL:$u, SUPABASE_ANON_KEY:$k, APP_VERSION:$v}' > app/env/prod.json
+
+      - name: Compilar APK y AAB
+        working-directory: app
+        run: |
+          flutter build apk --release --dart-define-from-file=env/prod.json --build-name "$VERSION" --build-number "$NUMERO"
+          flutter build appbundle --release --dart-define-from-file=env/prod.json --build-name "$VERSION" --build-number "$NUMERO"
+          mkdir -p ../salida
+          cp build/app/outputs/flutter-apk/app-release.apk "../salida/RadarDePrecios-$VERSION.apk"
+          cp build/app/outputs/bundle/release/app-release.aab "../salida/RadarDePrecios-$VERSION.aab"
+          ls -la ../salida
+
+      - name: Publicar versión
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v$VERSION-$NUMERO"
+          NOTAS="Radar de Precios AR $VERSION (compilación $NUMERO).
+
+          - **RadarDePrecios-$VERSION.apk**: para instalar directo en el teléfono Android.
+          - **RadarDePrecios-$VERSION.aab**: para subir a Google Play Console.
+
+          Commit: ${GITHUB_SHA::7}"
+          gh release create "$TAG" salida/* --title "Radar de Precios $VERSION ($NUMERO)" --notes "$NOTAS" --latest
+
+      - name: Limpiar claves
+        if: always()
+        run: rm -f app/android/app/radar.jks app/android/key.properties app/env/prod.json

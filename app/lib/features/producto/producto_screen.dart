@@ -434,9 +434,11 @@ class _FilaSucursal extends StatelessWidget {
                       Row(
                         children: [
                           if (mejor)
-                            Padding(
-                              padding: const EdgeInsets.only(right: 6),
-                              child: ChipInfo(texto: 'Más barato', icono: Icons.emoji_events_outlined, color: RadarColors.ahorro),
+                            Flexible(
+                              child: Padding(
+                                padding: const EdgeInsets.only(right: 6),
+                                child: ChipInfo(texto: 'Más barato', icono: Icons.emoji_events_outlined, color: RadarColors.ahorro),
+                              ),
                             ),
                           Flexible(
                             child: Text(p.comercio, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.titleSmall?.copyWith(fontWeight: FontWeight.w800)),

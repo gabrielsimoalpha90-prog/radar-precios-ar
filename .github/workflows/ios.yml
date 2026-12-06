@@ -1,0 +1,64 @@
+# Compila la app para iPhone SIN firmar (.ipa), para instalar con AltStore o Sideloadly
+# usando tu Apple ID. Se ejecuta a mano porque los equipos macOS consumen más minutos.
+name: ios
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Versión visible (ej. 1.0.1). Vacío = la de pubspec.yaml'
+        type: string
+        default: ''
+
+permissions:
+  contents: write
+
+env:
+  SUPABASE_URL: https://estcvpmrqingzmuztbfq.supabase.co
+  SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVzdGN2cG1ycWluZ3ptdXp0YmZxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY1MTQ3MTQsImV4cCI6MjExMjA5MDcxNH0.OLD4i98OgBylPSoPh-YOxMjI_4zTNSb9w-ztAy6cQgU
+
+jobs:
+  ipa:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.2
+          cache: true
+
+      - name: Versión
+        env:
+          VERSION_PEDIDA: ${{ inputs.version }}
+        run: |
+          BASE=$(sed -n 's/^version: *\([0-9.]*\).*/\1/p' app/pubspec.yaml)
+          VERSION="${VERSION_PEDIDA:-$BASE}"
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "Versión inválida: $VERSION"; exit 1; fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "NUMERO=${{ github.run_number }}" >> "$GITHUB_ENV"
+
+      - name: Compilar (sin firma)
+        working-directory: app
+        run: |
+          mkdir -p env
+          jq -n --arg u "$SUPABASE_URL" --arg k "$SUPABASE_ANON_KEY" --arg v "$VERSION" \
+            '{SUPABASE_URL:$u, SUPABASE_ANON_KEY:$k, APP_VERSION:$v}' > env/prod.json
+          flutter pub get
+          flutter build ios --release --no-codesign --dart-define-from-file=env/prod.json \
+            --build-name "$VERSION" --build-number "$NUMERO"
+          mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qry "../RadarDePrecios-$VERSION-iOS-sin-firmar.ipa" Payload
+          ls -la ..
+
+      - name: Publicar versión
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="ios-v$VERSION-$NUMERO"
+          gh release create "$TAG" "RadarDePrecios-$VERSION-iOS-sin-firmar.ipa" --prerelease \
+            --title "Radar de Precios $VERSION para iPhone ($NUMERO)" \
+            --notes "IPA sin firmar: instalala con AltStore o Sideloadly usando tu Apple ID."

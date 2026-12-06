@@ -1,0 +1,46 @@
+{
+  "estado": {"comercios": 30, "productos": 80385, "sucursales": 2977, "fecha_datos": "2026-12-05", "provincias_detalle": ["AR-X"], "sucursales_detalle": 182, "ultima_actualizacion": "2026-12-06T13:12:02.927176+00:00",
+    "fuentes": [
+      {"id": "sepa", "url": "https://datos.produccion.gob.ar/dataset/sepa-precios", "tipo": "dataset_oficial", "estado": "activa", "nombre": "Precios Claros – Base SEPA", "licencia": "CC BY 4.0", "registros": 80385, "descripcion": "Precios diarios informados por las cadenas de supermercados al Sistema Electrónico de Publicidad de Precios Argentinos. Se actualiza todos los días.", "fecha_datos": "2026-12-05", "ultima_actualizacion": "2026-12-06T13:12:02.927176+00:00"},
+      {"id": "mercadolibre", "url": "https://developers.mercadolibre.com.ar", "tipo": "api_oficial", "estado": "pendiente_credenciales", "nombre": "Mercado Libre Argentina (API oficial)", "licencia": "Términos de Mercado Libre Developers", "registros": null, "descripcion": "Requiere una aplicación registrada.", "fecha_datos": null, "ultima_actualizacion": null}
+    ]},
+  "categorias": [
+    {"id": 1, "slug": "almacen", "grupo": "supermercado", "icono": "kitchen", "orden": 10, "nombre": "Almacén"},
+    {"id": 3, "slug": "bebidas-alcohol", "grupo": "supermercado", "icono": "wine_bar", "orden": 25, "nombre": "Bebidas con alcohol"},
+    {"id": 11, "slug": "perfumeria", "grupo": "supermercado", "icono": "spa", "orden": 65, "nombre": "Perfumería e higiene"},
+    {"id": 15, "slug": "electrodomesticos", "grupo": "tecnologia", "icono": "blender", "orden": 85, "nombre": "Electrodomésticos"},
+    {"id": 14, "slug": "hogar", "grupo": "hogar", "icono": "home", "orden": 80, "nombre": "Hogar y bazar"},
+    {"id": 99, "slug": "otros", "grupo": "otros", "icono": "category", "orden": 999, "nombre": "Otros"}
+  ],
+  "radar": {
+    "fecha": "2026-12-05",
+    "cerca": [
+      {"ean": "7790070507389", "tipo": "directo", "fecha": "2026-12-05", "marca": "Cruzd", "nombre": "Yerba Mate Cruz de Malta Suave con Palo Paquete Edición Especial", "es_real": true, "leyenda": "25% de descuento con cualquier medio de pago - Vigencia: Desde el 02/12/2026 Hasta el 13/12/2026 - Stock: Hasta agotar stock.", "comercio": "Cooperativa Obrera Limitada de Consumo y Vivienda", "estimado": false, "sucursal": "Avenida San Martín 4840", "condicion": null, "localidad": "Córdoba", "imagen_url": null, "comercio_id": 3, "producto_id": 20680, "sucursal_id": 659, "categoria_id": 1, "distancia_km": 0.2786, "n_sucursales": 65, "precio_lista": 402800, "precio_promo": 302100, "presentacion": "500 g", "descuento_pct": 25.0, "cantidad_minima": 1, "precio_referencia": 402800},
+      {"ean": "0041333000992", "tipo": "grupo", "fecha": "2026-12-05", "marca": "Duracell", "nombre": "Pila Alcalina Duracell C Blister x 2 Unidades", "es_real": false, "leyenda": "Llevando 2 unidades - Vigencia: Desde el 02/12/2026 Hasta el 13/12/2026", "comercio": "Hipermercado Carrefour", "estimado": true, "sucursal": "Córdoba Villa Allende", "condicion": null, "localidad": "Villa Allende Lomas", "imagen_url": null, "comercio_id": 1, "producto_id": 3537, "sucursal_id": 74, "categoria_id": null, "distancia_km": 15.31, "n_sucursales": 1, "precio_lista": 1119900, "precio_promo": 839900, "presentacion": "1 u.", "descuento_pct": 25.0, "cantidad_minima": 2, "precio_referencia": 1119900}
+    ],
+    "secciones": {
+      "promos": [{"ean": "7790040133471", "fecha": "2026-12-05", "marca": "Sonrisas", "nombre": "galletitas SONRISAS frambuesa 336gr PAQ-336-gr.", "comercio": "La Anonima", "imagen_url": null, "producto_id": 19730, "presentacion": "324 g", "valor_actual": 192500, "variacion_pct": 30.9, "valor_anterior": 285499}],
+      "diferencias": [{"ean": "7790742625205", "fecha": "2026-12-05", "marca": "La Serenisima", "nombre": "Dulce de Leche Colonial Clásico Pote Familiar", "comercio": "Cooperativa Obrera Limitada de Consumo y Vivienda", "imagen_url": null, "producto_id": 27325, "presentacion": "400 g", "valor_actual": 205000, "variacion_pct": 150.0, "valor_anterior": 512500}],
+      "bajas": [{"ean": "7792180139603", "fecha": "2026-12-05", "marca": "Mama Cocina", "nombre": "Bizc Vainilla Vit D", "comercio": "Disco", "imagen_url": null, "producto_id": 37444, "presentacion": "540 g", "valor_actual": 150000, "variacion_pct": 12.5, "valor_anterior": 171400}]
+    }
+  },
+  "buscar": [
+    {"ean": "7790070507389", "fecha": "2026-12-05", "marca": "Cruzd", "nombre": "Yerba", "n_promos": 977, "imagen_url": null, "precio_max": 345000, "precio_min": 210000, "relevancia": 0.23, "n_comercios": 12, "producto_id": 20680, "categoria_id": 1, "cerca_precio": 301500, "comercio_min": "La Anonima", "n_sucursales": 1547, "presentacion": "500 g", "cerca_ofertas": 9, "cerca_comercio": "Hipermercado Carrefour", "cerca_estimado": false, "precio_mediana": 300000, "cerca_sucursal_id": 70, "cerca_distancia_km": 20.51},
+    {"ean": "7730992320031", "fecha": "2026-12-05", "marca": "Mansa", "nombre": "Yerba Mansa Suave Despalada Barbacuá Edición Limitada Paquete Grande", "n_promos": 0, "imagen_url": null, "precio_max": 1069000, "precio_min": 999000, "relevancia": 0.23, "n_comercios": 1, "producto_id": 19130, "categoria_id": 1, "cerca_precio": null, "comercio_min": "Cooperativa Obrera Limitada de Consumo y Vivienda", "n_sucursales": 15, "presentacion": "1000 g", "cerca_ofertas": null, "cerca_comercio": null, "cerca_estimado": null, "precio_mediana": 1049000, "cerca_sucursal_id": null, "cerca_distancia_km": null}
+  ],
+  "ficha": {"online": [], "nacional": {"fecha": "2026-12-05", "n_promos": 977, "precio_max": 345000, "precio_min": 210000, "n_comercios": 12, "producto_id": 20680, "comercio_min": "La Anonima", "n_sucursales": 1547, "provincia_min": "AR-B", "precio_mediana": 300000, "comercio_id_min": 13, "sucursal_id_min": 2213, "precio_lista_min": 233400, "precio_referencia": 300000},
+    "producto": {"id": 20680, "ean": "7790070507389", "marca": "Cruzd", "nombre": "Yerba", "unidad": "g", "cantidad": 500.000, "imagen_url": null, "actualizado": "2026-12-05", "categoria_id": 1, "presentacion": "500 g", "imagen_fuente": null},
+    "categoria": {"id": 1, "slug": "almacen", "grupo": "supermercado", "icono": "kitchen", "orden": 10, "nombre": "Almacén"}},
+  "cercanos": [
+    {"lat": -31.346646, "lng": -64.269297, "fecha": "2026-12-05", "total": 301500, "ahorro": 0, "comercio": "Hipermercado Carrefour", "estimado": false, "horarios": {"lunes": "09:00 a 20:00", "domingo": "09:00 a 20:00"}, "sucursal": "Córdoba Recta Martinolli", "direccion": "Recta Martinolli 7850", "localidad": "Quintas de Arguello", "provincia": "AR-X", "promo_tipo": "directo", "comercio_id": 1, "promo2_tipo": null, "sucursal_id": 70, "distancia_km": 20.51, "precio_lista": 351500, "precio_promo": 301500, "promo_minimo": 1, "precio_promo2": null, "promo2_minimo": null, "promo_leyenda": "Promo A valida desde el 02/12/2026 hasta 09/12/2026", "promo2_leyenda": null, "precio_efectivo": 301500, "promo_condicion": null, "promo2_condicion": null, "precio_max_cadena": null, "precio_min_cadena": null, "n_sucursales_cadena": null},
+    {"lat": -31.2445, "lng": -64.4659, "fecha": "2026-12-05", "total": 310000, "ahorro": 0, "comercio": "Cooperativa Obrera Limitada de Consumo y Vivienda", "estimado": true, "horarios": {}, "sucursal": "Cosquín.", "direccion": "Avenida San Martin Gral Jose de 1127", "localidad": "Cosquin", "provincia": "AR-X", "promo_tipo": null, "comercio_id": 29, "promo2_tipo": null, "sucursal_id": 2918, "distancia_km": 16.62, "precio_lista": 310000, "precio_promo": null, "promo_minimo": null, "precio_promo2": null, "promo2_minimo": null, "promo_leyenda": null, "promo2_leyenda": null, "precio_efectivo": 310000, "promo_condicion": null, "promo2_condicion": null, "precio_max_cadena": 330000, "precio_min_cadena": 290000, "n_sucursales_cadena": 81}
+  ],
+  "cadenas": [
+    {"fecha": "2026-12-05", "total": 210000, "comercio": "La Anonima", "promo_min": 210000, "precio_max": 300000, "precio_min": 292857, "promo_tipo": "directo", "comercio_id": 13, "n_sucursales": 53, "promo_minimo": 1, "promo_leyenda": "30% de descuento con cualquier medio de pago - Vigencia: Desde el 02/12/2026 Hasta el 13/12/2026 - Stock: Hasta agotar stock.", "precio_mediana": 300000, "promo_condicion": null},
+    {"fecha": "2026-12-05", "total": 215200, "comercio": "Cooperativa Obrera Limitada de Consumo y Vivienda", "promo_min": 215200, "precio_max": 293200, "precio_min": 269000, "promo_tipo": "directo", "comercio_id": 11, "n_sucursales": 81, "promo_minimo": 1, "promo_leyenda": "Descuentazo 20% - Vigencia desde el 30/11/2026 al 13/12/2026 hasta agotar Stock de 10 unidades.", "precio_mediana": 282500, "promo_condicion": null}
+  ],
+  "historial": [
+    {"fecha": "2026-12-04", "precio_max": 345000, "precio_min": 220000, "precio_mediana": 300000},
+    {"fecha": "2026-12-05", "precio_max": 345000, "precio_min": 210000, "precio_mediana": 300000}
+  ]
+}
