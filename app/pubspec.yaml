@@ -1,0 +1,54 @@
+name: radar_precios_ar
+description: "Radar de Precios AR — Encontrá. Compará. Ahorrá."
+publish_to: 'none'
+
+# versionName+versionCode (Android) / CFBundleShortVersionString+CFBundleVersion (iOS)
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.9.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+
+  # Estado
+  flutter_riverpod: ^2.6.1
+
+  # Backend (Supabase: PostgreSQL + Auth + Edge Functions)
+  supabase_flutter: ^2.18.0
+
+  # GPS y mapa (OpenStreetMap, sin API key)
+  geolocator: ^14.0.0
+  flutter_map: ^8.2.0
+  latlong2: ^0.9.1
+
+  # Escáner de códigos EAN con la cámara
+  mobile_scanner: ^7.1.0
+
+  # Gráficos de historial
+  fl_chart: ^1.1.0
+
+  # Utilidades
+  url_launcher: ^6.3.0
+  shared_preferences: ^2.3.0
+  http: ^1.2.0
+  intl: any
+
+  # Notificaciones push (Firebase Cloud Messaging). Se inicializa solo si hay credenciales.
+  firebase_core: ^5.0.0
+  firebase_messaging: ^17.0.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+  flutter_lints: any
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/

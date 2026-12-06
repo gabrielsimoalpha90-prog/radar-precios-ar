@@ -1,0 +1,80 @@
+# Prepara la toolchain de Flutter y el scaffold nativo (android/ios).
+# Publica una release "toolchain" con:
+#   - flutter-sdk.tar.zst : SDK de Flutter (sin artefactos de Android/iOS) para analizar y testear fuera de CI
+#   - pub-cache.tar.zst   : dependencias Dart resueltas para app/pubspec.yaml
+#   - scaffold.tgz        : proyecto generado por `flutter create` (plantillas oficiales)
+#   - info.txt            : versiones
+name: bootstrap-toolchain
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  toolchain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: false
+
+      - name: Versiones
+        run: |
+          mkdir -p out
+          flutter --version | tee out/info.txt
+          flutter --version --machine > out/flutter_version.json
+          cat out/flutter_version.json
+          echo "PUB_CACHE=${PUB_CACHE:-}" | tee -a out/info.txt
+          java -version 2>&1 | tee -a out/info.txt
+          echo "JAVA_HOME_17_X64=${JAVA_HOME_17_X64:-} JAVA_HOME_21_X64=${JAVA_HOME_21_X64:-}" | tee -a out/info.txt
+          ls "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools" | tee -a out/info.txt || true
+
+      - name: Scaffold oficial (flutter create)
+        run: |
+          mkdir -p /tmp/scaffold && cd /tmp/scaffold
+          flutter create --org ar.com.radardeprecios --project-name radar_precios_ar \
+            --platforms android,ios --android-language kotlin --ios-language swift \
+            --description "Radar de Precios AR" radar_precios_ar | tail -5
+          cat radar_precios_ar/pubspec.yaml | tee -a "$GITHUB_WORKSPACE/out/info.txt"
+          tar czf "$GITHUB_WORKSPACE/out/scaffold.tgz" radar_precios_ar
+
+      - name: Resolver dependencias de la app
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter pub deps --style=compact | tee -a "$GITHUB_WORKSPACE/out/info.txt"
+
+      - name: Empaquetar toolchain
+        run: |
+          ROOT=$(python3 -c "import json;print(json.load(open('out/flutter_version.json'))['flutterRoot'])")
+          PC="${PUB_CACHE:-$HOME/.pub-cache}"
+          echo "flutterRoot=$ROOT pubCache=$PC" | tee -a out/info.txt
+          du -sh "$ROOT" "$ROOT/bin/cache" "$PC" || true
+          du -sh "$ROOT"/bin/cache/artifacts/engine/* 2>/dev/null | sort -h | tail -25 || true
+          cd "$(dirname "$ROOT")"
+          tar -I 'zstd -T0 -12' -cf "$GITHUB_WORKSPACE/out/flutter-sdk.tar.zst" \
+            --exclude='bin/cache/artifacts/engine/android-*' \
+            --exclude='bin/cache/artifacts/engine/ios*' \
+            --exclude='bin/cache/artifacts/engine/darwin*' \
+            --exclude='bin/cache/flutter_web_sdk' \
+            --exclude='bin/cache/artifacts/engine/linux-x64-profile' \
+            --exclude='bin/cache/artifacts/engine/linux-x64-release' \
+            --exclude='bin/cache/downloads' \
+            "$(basename "$ROOT")"
+          cd "$(dirname "$PC")"
+          tar -I 'zstd -T0 -12' -cf "$GITHUB_WORKSPACE/out/pub-cache.tar.zst" "$(basename "$PC")"
+          ls -la "$GITHUB_WORKSPACE/out"
+
+      - name: Publicar release toolchain
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete toolchain --yes --cleanup-tag 2>/dev/null || true
+          gh release create toolchain out/* --prerelease --title "Toolchain (interno)" \
+            --notes "Paquete interno para desarrollo. No es una versión de la app."

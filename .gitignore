@@ -1,0 +1,56 @@
+# Flutter / Dart
+app/.dart_tool/
+app/.flutter-plugins
+app/.flutter-plugins-dependencies
+app/.packages
+app/build/
+app/.pub-cache/
+app/.pub/
+app/coverage/
+app/*.iml
+app/.idea/
+app/env/*.json
+!app/env/example.json
+
+# Android
+app/android/.gradle/
+app/android/local.properties
+app/android/key.properties
+app/android/app/release/
+app/android/**/GeneratedPluginRegistrant.java
+app/android/.kotlin/
+*.jks
+*.keystore
+
+# iOS
+app/ios/Pods/
+app/ios/.symlinks/
+app/ios/Flutter/Flutter.framework
+app/ios/Flutter/Flutter.podspec
+app/ios/Flutter/Generated.xcconfig
+app/ios/Flutter/ephemeral/
+app/ios/Flutter/flutter_export_environment.sh
+app/ios/Runner/GeneratedPluginRegistrant.*
+app/ios/**/xcuserdata/
+app/ios/build/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+ingest/.work/
+
+# Supabase
+supabase/.temp/
+supabase/.branches/
+
+# Secretos y varios
+.env
+.env.*
+*.p12
+*.mobileprovision
+google-services.json
+GoogleService-Info.plist
+.DS_Store
+screenshots/
+out/
