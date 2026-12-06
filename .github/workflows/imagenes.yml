@@ -1,4 +1,4 @@
-# Fotos de productos desde Open Food Facts (una vez por día, de a 800 productos).
+# Fotos de productos desde Open Food Facts (una vez por día, unos 8 minutos).
 name: imagenes
 
 on:
@@ -20,7 +20,7 @@ env:
 jobs:
   fotos:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
 
@@ -45,4 +45,6 @@ jobs:
           echo "PGPASSWORD=$PW" >> "$GITHUB_ENV"
 
       - name: Buscar fotos
+        env:
+          TIEMPO_MAX_MIN: '8'   # cuida los minutos gratis de GitHub
         run: python ingest/imagenes.py
