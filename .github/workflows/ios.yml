@@ -24,11 +24,26 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - uses: subosito/flutter-action@v2
+      # Flutter se instala desde GitHub (rápido) y queda en caché para las próximas compilaciones.
+      # El paquete oficial para Mac (2 GB) bajaba a 300 KB/s desde estos equipos.
+      - name: Caché de Flutter
+        uses: actions/cache@v4
         with:
-          channel: stable
-          flutter-version: 3.50.2
-          cache: true
+          path: ~/flutter-sdk
+          key: flutter-macos-3.50.2-v1
+
+      - name: Instalar Flutter
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          DIR="$HOME/flutter-sdk"
+          if [ ! -x "$DIR/bin/flutter" ]; then
+            git clone --depth 1 --branch 3.50.2 https://github.com/flutter/flutter.git "$DIR"
+          fi
+          echo "$DIR/bin" >> "$GITHUB_PATH"
+          "$DIR/bin/flutter" config --no-analytics >/dev/null 2>&1 || true
+          "$DIR/bin/flutter" --version
+          "$DIR/bin/flutter" precache --ios
 
       - name: Versión
         env:
@@ -42,6 +57,7 @@ jobs:
 
       - name: Compilar (sin firma)
         working-directory: app
+        timeout-minutes: 35
         run: |
           mkdir -p env
           jq -n --arg u "$SUPABASE_URL" --arg k "$SUPABASE_ANON_KEY" --arg v "$VERSION" \
