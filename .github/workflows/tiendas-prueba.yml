@@ -8,7 +8,7 @@ on:
         type: string
         default: 'perfume'
       tiendas:
-        description: 'Dominios separados por coma (vacío = lista por defecto)'
+        description: 'Dominios separados por coma'
         type: string
         default: ''
 permissions:
@@ -16,7 +16,7 @@ permissions:
 jobs:
   probar:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       - run: pip install requests
