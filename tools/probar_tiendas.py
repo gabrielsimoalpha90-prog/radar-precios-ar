@@ -16,6 +16,8 @@ TIENDAS = [
     ("Perfumerías Rouge", "www.perfumeriasrouge.com"), ("Parfumerie", "www.parfumerie.com.ar"),
 ]
 Q = sys.argv[1] if len(sys.argv) > 1 else "perfume"
+if os.environ.get("TIENDAS"):
+    TIENDAS = [(d.split(".")[1] if d.startswith("www.") else d.split(".")[0], d) for d in os.environ["TIENDAS"].split(",") if d]
 
 def resumen_vtex(p):
     it = (p.get("items") or [{}])[0]
