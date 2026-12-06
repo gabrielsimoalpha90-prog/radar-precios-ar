@@ -100,6 +100,7 @@ def teasers(of: dict) -> list[str]:
             n = t.get("Name") or t.get("name") or t.get("<Name>k__BackingField")
             if isinstance(n, str):
                 n = re.sub(r"\s+", " ", n).strip()
+                n = re.sub(r"^[0-9]{2,}[A-Z]?\s+", "", n)  # códigos internos ("000A Pago con débito")
                 if 3 <= len(n) <= 90 and n not in nombres:
                     nombres.append(n)
     return nombres[:4]

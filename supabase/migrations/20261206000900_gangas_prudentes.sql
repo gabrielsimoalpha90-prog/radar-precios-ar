@@ -116,7 +116,7 @@ begin
   get diagnostics v = row_count;
 
   -- "Mejor precio" del rubro: el precio más bajo entre todas las tiendas que más ahorra frente a ellas
-  -- (solo si se pudo comparar con al menos otra tienda).
+  -- (solo si se pudo comparar con al menos dos tiendas más).
   update public.gangas g
      set mejor_del_rubro = true
     from (select distinct on (g2.rubro) g2.rubro, g2.posicion
