@@ -4,15 +4,16 @@ import 'package:intl/intl.dart';
 class Formato {
   const Formato._();
 
-  static final _pesos2 = NumberFormat.currency(locale: 'es_AR', symbol: r'$', decimalDigits: 2);
-  static final _pesos0 = NumberFormat.currency(locale: 'es_AR', symbol: r'$', decimalDigits: 0);
+  static final _pesos2 = NumberFormat('#,##0.00', 'es_AR');
+  static final _pesos0 = NumberFormat('#,##0', 'es_AR');
   static final _numero = NumberFormat.decimalPattern('es_AR');
 
-  /// `$ 1.234,50` (sin decimales si son ,00). Usa espacio común.
+  /// `$ 1.234,50` (sin decimales si son ,00), con espacio que no se corta.
   static String pesos(num? centavos) {
     if (centavos == null) return '—';
     final f = centavos % 100 == 0 ? _pesos0 : _pesos2;
-    return f.format(centavos / 100).replaceAll(' ', ' ');
+    // El signo va adelante, como se escribe en Argentina ("$ 1.234,50"), pegado al número.
+    return '\$\u00A0${f.format(centavos / 100)}';
   }
 
   static String numero(num? n) => n == null ? '—' : _numero.format(n);

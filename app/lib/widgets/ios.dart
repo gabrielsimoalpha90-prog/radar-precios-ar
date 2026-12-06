@@ -85,8 +85,8 @@ class TarjetaSuave extends StatelessWidget {
         boxShadow: oscuro
             ? null
             : [
-                BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 18, offset: const Offset(0, 6)),
-                BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 2, offset: const Offset(0, 1)),
+                BoxShadow(color: Colors.black.withValues(alpha: 0.045), blurRadius: 16, offset: const Offset(0, 3)),
+                BoxShadow(color: Colors.black.withValues(alpha: 0.025), blurRadius: 1.5, offset: const Offset(0, 0.5)),
               ],
       ),
       child: child,

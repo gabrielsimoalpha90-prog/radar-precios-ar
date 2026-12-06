@@ -339,6 +339,7 @@ class _TarjetaGrupoOfertasState extends ConsumerState<TarjetaGrupoOfertas> {
     final fav = ref.watch(favoritosOnlineProvider.select((f) => f.any((x) => x.clave == o.clave)));
     final otras = g.ofertas.skip(1).toList();
     final respaldoEan = o.ean == null ? null : widget.fotosEan[o.ean];
+    final mejorPrecio = widget.destacado || (g.tiendas > 1 && g.ahorro > 0);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
@@ -367,13 +368,12 @@ class _TarjetaGrupoOfertasState extends ConsumerState<TarjetaGrupoOfertas> {
                         spacing: 4,
                         runSpacing: 4,
                         children: [
-                          if (widget.destacado || (g.tiendas > 1)) const BadgeMejorPrecio(chica: true),
+                          if (mejorPrecio) const BadgeMejorPrecio(chica: true),
                           if (o.descuentoTienda != null) BadgeDescuento(o.descuentoTienda!, chica: true),
                           if (o.conCuotasSinInteres) BadgeCuotas(o.cuotasSinInteres!, chica: true),
                         ],
                       ),
-                      if (widget.destacado || g.tiendas > 1 || o.descuentoTienda != null || o.conCuotasSinInteres)
-                        const SizedBox(height: 5),
+                      if (mejorPrecio || o.descuentoTienda != null || o.conCuotasSinInteres) const SizedBox(height: 5),
                       Text(
                         o.nombre,
                         maxLines: 2,
@@ -382,7 +382,11 @@ class _TarjetaGrupoOfertasState extends ConsumerState<TarjetaGrupoOfertas> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        g.tiendas > 1 ? '${o.tienda.nombre} · más barato en ${g.tiendas} tiendas' : o.tienda.nombre,
+                        g.tiendas < 2
+                            ? o.tienda.nombre
+                            : g.ahorro > 0
+                            ? '${o.tienda.nombre} · el más barato de ${g.tiendas} tiendas'
+                            : '${o.tienda.nombre} · mismo precio en ${g.tiendas} tiendas',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 12.5, color: cs.onSurface.withValues(alpha: 0.55)),
@@ -506,10 +510,18 @@ class _TarjetaGrupoOfertasState extends ConsumerState<TarjetaGrupoOfertas> {
                                   Text(Formato.pesos(x.precio), style: const TextStyle(fontWeight: FontWeight.w700)),
                                   Padding(
                                     padding: const EdgeInsets.only(left: 6),
-                                    child: Text(
-                                      '+${Formato.pesos(x.precio - o.precio)}',
-                                      style: const TextStyle(fontSize: 11.5, color: RadarColors.rojo),
-                                    ),
+                                    child: x.precio > o.precio
+                                        ? Text(
+                                            '+${Formato.pesos(x.precio - o.precio)}',
+                                            style: const TextStyle(fontSize: 11.5, color: RadarColors.rojo),
+                                          )
+                                        : Text(
+                                            'igual',
+                                            style: TextStyle(
+                                              fontSize: 11.5,
+                                              color: cs.onSurface.withValues(alpha: 0.5),
+                                            ),
+                                          ),
                                   ),
                                 ],
                               ),

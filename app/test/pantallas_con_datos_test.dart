@@ -154,7 +154,7 @@ class ExternosFalsos extends ServiciosExternos {
   Future<String?> imagenOpenFoodFacts(String ean) async => null;
 }
 
-Future<Widget> _app() async {
+Future<Widget> appDePrueba() async {
   SharedPreferences.setMockInitialValues({
     'onboarding_v1': true,
     'ubicacion_v1': jsonEncode({'lat': -31.1667, 'lng': -64.3167, 'etiqueta': 'Río Ceballos, Córdoba', 'origen': 'manual'}),
@@ -177,7 +177,7 @@ Future<Widget> _app() async {
   );
 }
 
-Future<void> _esperar(WidgetTester tester, [int ms = 600]) async {
+Future<void> esperar(WidgetTester tester, [int ms = 600]) async {
   for (var i = 0; i < ms ~/ 100; i++) {
     await tester.pump(const Duration(milliseconds: 100));
   }
@@ -192,14 +192,14 @@ void main() {
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
 
-      await tester.pumpWidget(await _app());
+      await tester.pumpWidget(await appDePrueba());
       final original = FlutterError.onError;
       FlutterError.onError = (d) {
         debugPrint('DETALLE>>> ${d.toString()}');
         original?.call(d);
       };
       addTearDown(() => FlutterError.onError = original);
-      await _esperar(tester);
+      await esperar(tester);
       // Gangas arriba de todo, apenas se abre la app
       expect(find.text('Gangas del día'), findsOneWidget);
       expect(find.text('Top 10'), findsOneWidget);
@@ -207,63 +207,63 @@ void main() {
       await tester.ensureVisible(find.text('Perfumes'));
       await tester.pump();
       await tester.tap(find.text('Perfumes'));
-      await _esperar(tester);
+      await esperar(tester);
       expect(find.text('Mejor precio'), findsWidgets);
       expect(find.text('Promos bancarias de hoy'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.drag(find.byType(CustomScrollView).first, const Offset(0, 600));
-      await _esperar(tester);
+      await esperar(tester);
       await tester.tap(find.text('Ver todas').first);
-      await _esperar(tester);
+      await esperar(tester);
       expect(find.text('Perfumes'), findsWidgets);
       await tester.tap(find.text('Top 10'));
-      await _esperar(tester);
+      await esperar(tester);
       expect(find.text('Top 10 del día'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.tap(find.byType(BackButton));
-      await _esperar(tester);
+      await esperar(tester);
 
       final vertical = find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).first;
       await tester.scrollUntilVisible(find.text('Ofertas cerca tuyo'), 300, scrollable: vertical);
-      await _esperar(tester, 300);
+      await esperar(tester, 300);
       await tester.scrollUntilVisible(find.text('Promos destacadas'), 300, scrollable: vertical);
       expect(tester.takeException(), isNull);
 
       // Buscar en tiendas online y volver a los precios de góndola
       await tester.tap(find.descendant(of: find.byType(BarraPestanas), matching: find.text('Buscar')));
-      await _esperar(tester);
+      await esperar(tester);
       await tester.enterText(find.byType(TextField).first, 'yerba');
-      await _esperar(tester, 900);
+      await esperar(tester, 900);
       expect(find.text('Yerba'), findsWidgets);
       await tester.tap(find.text('Tiendas online'));
-      await _esperar(tester, 900);
+      await esperar(tester, 900);
       expect(find.textContaining('Playadito'), findsWidgets);
       expect(find.text('12 cuotas sin interés'), findsWidgets);
       expect(find.text('Mejor precio'), findsWidgets);
       final filaOrden = find.byKey(const ValueKey('filtros-orden'));
       await tester.dragUntilVisible(find.text('Mejor financiación'), filaOrden, const Offset(-150, 0));
-      await _esperar(tester, 300);
+      await esperar(tester, 300);
       await tester.tap(find.text('Mejor financiación'));
-      await _esperar(tester);
+      await esperar(tester);
       expect(find.text('El más barato de la búsqueda'), findsOneWidget);
       await tester.dragUntilVisible(find.text('Cuotas sin interés o descuento'), filaOrden, const Offset(150, 0));
-      await _esperar(tester, 300);
+      await esperar(tester, 300);
       await tester.tap(find.text('Cuotas sin interés o descuento'));
-      await _esperar(tester);
+      await esperar(tester);
       expect(tester.takeException(), isNull);
       await tester.tap(find.byTooltip('Guardar y avisarme si baja').first);
-      await _esperar(tester);
+      await esperar(tester);
       await tester.tap(find.text('Cerca (góndola)'));
-      await _esperar(tester, 900);
+      await esperar(tester, 900);
       expect(find.text('Yerba'), findsWidgets);
       expect(tester.takeException(), isNull);
       await tester.tap(find.text('Yerba').first);
-      await _esperar(tester);
+      await esperar(tester);
       expect(find.text('Producto'), findsOneWidget);
       expect(tester.takeException(), isNull);
       for (final titulo in ['Precios por cadena', 'Historial de precios']) {
         await tester.dragUntilVisible(find.text(titulo), find.byType(ListView).last, const Offset(0, -300));
-        await _esperar(tester, 300);
+        await esperar(tester, 300);
         final ex = tester.takeException();
         if (ex != null) debugPrint('EXC>>> ${(ex as FlutterError).toStringDeep()}');
         expect(ex, isNull);
@@ -271,22 +271,22 @@ void main() {
 
       // Agregar a la lista y comparar
       await tester.tap(find.text('Agregar a mi lista'));
-      await _esperar(tester);
+      await esperar(tester);
       final contexto = tester.element(find.byType(Scaffold).last);
       abrirLista(contexto);
-      await _esperar(tester);
+      await esperar(tester);
       expect(find.textContaining('Comparar'), findsOneWidget);
       await tester.tap(find.textContaining('Comparar'));
-      await _esperar(tester);
+      await esperar(tester);
       expect(find.text('Dónde te conviene comprar'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       // Ofertas y fuentes
       Navigator.of(contexto).push(MaterialPageRoute<void>(builder: (_) => const OfertasScreen()));
-      await _esperar(tester);
+      await esperar(tester);
       expect(tester.takeException(), isNull);
       Navigator.of(contexto).push(MaterialPageRoute<void>(builder: (_) => const FuentesScreen()));
-      await _esperar(tester);
+      await esperar(tester);
       expect(find.textContaining('Precios Claros'), findsWidgets);
       expect(tester.takeException(), isNull);
     });
