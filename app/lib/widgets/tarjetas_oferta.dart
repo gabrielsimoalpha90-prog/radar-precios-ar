@@ -7,7 +7,7 @@ import 'comunes.dart';
 import 'ios.dart';
 import 'tarjeta_producto.dart';
 
-/// Oferta en una sucursal o cadena: precio de lista tachado, precio promo y condiciones.
+/// Oferta en una sucursal o cadena: precio de lista tachado, precio promo, ahorro en pesos y condiciones.
 class TarjetaOferta extends StatelessWidget {
   const TarjetaOferta({super.key, required this.oferta, this.compacta = false});
 
@@ -19,6 +19,9 @@ class TarjetaOferta extends StatelessWidget {
     final o = oferta;
     final t = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
+    final oscuro = cs.brightness == Brightness.dark;
+    final colorAhorro = oscuro ? RadarColors.verdeOscuro : RadarColors.ahorro;
+    final ahorroPesos = o.precioLista - o.precioPromo;
     final donde = [
       o.comercio.isEmpty ? null : o.comercio,
       if (!o.estimado) o.sucursal ?? o.localidad,
@@ -26,146 +29,153 @@ class TarjetaOferta extends StatelessWidget {
     ].whereType<String>().where((s) => s.isNotEmpty).join(' · ');
 
     final precios = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: compacta ? CrossAxisAlignment.start : CrossAxisAlignment.end,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Flexible(
-              child: Text(
-                Formato.pesos(o.precioPromo),
-                style: t.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: RadarColors.ahorro,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-            ),
-            const SizedBox(width: 6),
-            if (o.descuentoPct >= 1)
-              Text(
-                '-${o.descuentoPct.round()} %',
-                style: t.labelMedium?.copyWith(fontWeight: FontWeight.w800, color: RadarColors.ahorro),
-              ),
-          ],
-        ),
+        if (!compacta && o.descuentoPct >= 1) ...[
+          BadgeDescuento(o.descuentoPct.round(), chica: true),
+          const SizedBox(height: 4),
+        ],
         Text(
-          Formato.pesos(o.precioLista),
-          style: t.bodySmall?.copyWith(
-            decoration: TextDecoration.lineThrough,
-            color: cs.onSurface.withValues(alpha: 0.6),
+          Formato.pesos(o.precioPromo),
+          style: t.titleMedium?.copyWith(
+            fontSize: compacta ? 17 : 18,
+            fontWeight: FontWeight.w800,
+            color: colorAhorro,
+            letterSpacing: -0.4,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
+        if (o.precioLista > o.precioPromo)
+          Text(
+            Formato.pesos(o.precioLista),
+            style: t.bodySmall?.copyWith(
+              decoration: TextDecoration.lineThrough,
+              color: cs.onSurface.withValues(alpha: 0.48),
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
       ],
     );
 
     final chips = Wrap(
-      spacing: 4,
+      spacing: 5,
       runSpacing: 4,
       children: [
+        if (ahorroPesos >= 100) BadgeAhorro(ahorroPesos, chica: true),
         if (o.promo != null)
           ChipPromo(texto: textoPromo(o.promo!, o.precioLista), condicional: o.promo!.esCondicional, denso: true),
         if (o.esReal)
-          const ChipInfo(
-            texto: 'Más barato que lo habitual',
+          ChipInfo(
+            texto: 'Oferta real',
             icono: Icons.verified_outlined,
-            color: RadarColors.ahorro,
+            color: colorAhorro,
           ),
-        if (o.estimado) const ChipInfo(texto: 'Referencia de la cadena', icono: Icons.info_outline),
+        if (o.estimado) const ChipInfo(texto: 'Ref. cadena', icono: Icons.info_outline),
       ],
     );
 
     if (compacta) {
       return SizedBox(
-        width: 210,
-        child: Card(
-          child: InkWell(
-            borderRadius: BorderRadius.circular(18),
+        width: 214,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(4, 4, 4, 10),
+          child: TarjetaSuave(
+            radio: 18,
+            padding: const EdgeInsets.all(12),
             onTap: () => abrirProducto(context, o.comoProducto),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      ImagenProducto(url: o.imagenUrl, tamano: 48),
-                      const Spacer(),
-                      if (o.descuentoPct >= 1)
-                        BadgeDescuento(o.descuentoPct.round()),
-                    ],
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ImagenProducto(url: o.imagenUrl, ean: o.ean, tamano: 60),
+                    const Spacer(),
+                    if (o.descuentoPct >= 1) BadgeDescuento(o.descuentoPct.round()),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  o.nombre,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: t.titleSmall?.copyWith(fontWeight: FontWeight.w700, height: 1.2),
+                ),
+                if (donde.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(donde, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall),
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    o.nombre,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: t.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                const Spacer(),
+                precios,
+                if (ahorroPesos >= 100) ...[
+                  const SizedBox(height: 4),
+                  BadgeAhorro(ahorroPesos, chica: true),
+                ] else if (o.promo != null) ...[
+                  const SizedBox(height: 4),
+                  ChipPromo(
+                    texto: textoPromo(o.promo!, o.precioLista),
+                    condicional: o.promo!.esCondicional,
+                    denso: true,
                   ),
-                  const Spacer(),
-                  precios,
-                  if (donde.isNotEmpty) Text(donde, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall),
-                  if (o.promo != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: ChipPromo(
-                        texto: textoPromo(o.promo!, o.precioLista),
-                        condicional: o.promo!.esCondicional,
-                        denso: true,
-                      ),
-                    ),
                 ],
-              ),
+              ],
             ),
           ),
         ),
       );
     }
 
-    return Card(
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      child: TarjetaSuave(
+        radio: 18,
+        padding: const EdgeInsets.all(12),
         onTap: () => abrirProducto(context, o.comoProducto),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ImagenProducto(url: o.imagenUrl, tamano: 56),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      o.nombre,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: t.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-                    ),
-                    if ([o.marca, o.presentacion].whereType<String>().isNotEmpty)
-                      Text([o.marca, o.presentacion].whereType<String>().join(' · '), style: t.bodySmall),
-                    const SizedBox(height: 4),
-                    if (donde.isNotEmpty)
-                      Row(
-                        children: [
-                          Icon(Icons.storefront_outlined, size: 14, color: cs.onSurface.withValues(alpha: 0.6)),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(donde, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall),
-                          ),
-                        ],
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ImagenProducto(url: o.imagenUrl, ean: o.ean, tamano: 68),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    o.nombre,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: t.titleSmall?.copyWith(fontWeight: FontWeight.w700, height: 1.2),
+                  ),
+                  if ([o.marca, o.presentacion].whereType<String>().isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        [o.marca, o.presentacion].whereType<String>().join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: t.bodySmall,
                       ),
-                    const SizedBox(height: 6),
-                    chips,
-                  ],
-                ),
+                    ),
+                  const SizedBox(height: 4),
+                  if (donde.isNotEmpty)
+                    Row(
+                      children: [
+                        Icon(Icons.storefront_outlined, size: 14, color: cs.onSurface.withValues(alpha: 0.58)),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(donde, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall),
+                        ),
+                      ],
+                    ),
+                  const SizedBox(height: 7),
+                  chips,
+                ],
               ),
-              const SizedBox(width: 8),
-              SizedBox(width: 96, child: precios),
-            ],
-          ),
+            ),
+            const SizedBox(width: 10),
+            ConstrainedBox(constraints: const BoxConstraints(minWidth: 82), child: precios),
+          ],
         ),
       ),
     );
@@ -184,75 +194,80 @@ class TarjetaDestacado extends StatelessWidget {
     final d = destacado;
     final t = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
+    final oscuro = cs.brightness == Brightness.dark;
+    final colorAhorro = oscuro ? RadarColors.verdeOscuro : RadarColors.ahorro;
     final variacion = d.variacionPct ?? 0;
     final (etiqueta, detalle) = switch (seccion) {
-      'bajas' => ('-${variacion.toStringAsFixed(0)} %', 'Antes ${Formato.pesos(d.valorAnterior)}'),
-      'minimos' => ('Mínimo 90 días', 'Mínimo previo ${Formato.pesos(d.valorAnterior)}'),
+      'bajas' => ('-${variacion.toStringAsFixed(0)}%', 'Antes ${Formato.pesos(d.valorAnterior)}'),
+      'minimos' => ('Mínimo 90 días', 'Previo ${Formato.pesos(d.valorAnterior)}'),
       'diferencias' => (
-        '+${variacion.toStringAsFixed(0)} % entre comercios',
+        '+${variacion.toStringAsFixed(0)}% dif.',
         'Hasta ${Formato.pesos(d.valorAnterior)}',
       ),
-      _ => ('-${variacion.toStringAsFixed(0)} %', 'Precio típico ${Formato.pesos(d.valorAnterior)}'),
+      _ => ('-${variacion.toStringAsFixed(0)}%', 'Típico ${Formato.pesos(d.valorAnterior)}'),
     };
     return SizedBox(
-      width: 200,
-      child: Card(
-        child: InkWell(
-          borderRadius: BorderRadius.circular(18),
+      width: 204,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(4, 4, 4, 10),
+        child: TarjetaSuave(
+          radio: 18,
+          padding: const EdgeInsets.all(12),
           onTap: () => abrirProducto(context, d.comoProducto),
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    ImagenProducto(url: d.imagenUrl, tamano: 44),
-                    const Spacer(),
-                    Flexible(
-                      flex: 3,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: seccion == 'diferencias' ? cs.primaryContainer : (seccion == 'minimos' ? RadarColors.verde : RadarColors.rojo),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          etiqueta,
-                          maxLines: 2,
-                          textAlign: TextAlign.end,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            color: seccion == 'diferencias' ? cs.onPrimaryContainer : Colors.white,
-                          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ImagenProducto(url: d.imagenUrl, ean: d.ean, tamano: 54),
+                  const Spacer(),
+                  Flexible(
+                    flex: 3,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: seccion == 'diferencias'
+                            ? cs.primaryContainer
+                            : (seccion == 'minimos' ? RadarColors.verde : RadarColors.rojo),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        etiqueta,
+                        maxLines: 2,
+                        textAlign: TextAlign.end,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          color: seccion == 'diferencias' ? cs.onPrimaryContainer : Colors.white,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  d.nombre,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: t.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-                ),
-                const Spacer(),
-                Text(
-                  Formato.pesos(d.valorActual),
-                  style: t.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: RadarColors.ahorro,
-                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                d.nombre,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: t.titleSmall?.copyWith(fontWeight: FontWeight.w700, height: 1.2),
+              ),
+              const Spacer(),
+              Text(
+                Formato.pesos(d.valorActual),
+                style: t.titleMedium?.copyWith(
+                  fontSize: 17.5,
+                  fontWeight: FontWeight.w800,
+                  color: colorAhorro,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
-                Text(detalle, style: t.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
-                if (d.comercio != null)
-                  Text(d.comercio!, style: t.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
-              ],
-            ),
+              ),
+              Text(detalle, style: t.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+              if (d.comercio != null)
+                Text(d.comercio!, style: t.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ],
           ),
         ),
       ),
@@ -267,7 +282,7 @@ class Carrusel extends StatelessWidget {
     required this.titulo,
     this.subtitulo,
     required this.hijos,
-    this.alto = 250,
+    this.alto = 258,
     this.accion,
     this.onAccion,
   });
@@ -292,7 +307,7 @@ class Carrusel extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12),
             scrollDirection: Axis.horizontal,
             itemCount: hijos.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 4),
+            separatorBuilder: (_, _) => const SizedBox(width: 2),
             itemBuilder: (_, i) => hijos[i],
           ),
         ),

@@ -10,9 +10,9 @@ import '../../state/providers.dart';
 import '../../widgets/comunes.dart';
 import '../../widgets/ios.dart';
 import '../../widgets/tarjetas_oferta.dart';
-import '../gangas/gangas_screen.dart';
 import '../buscar/buscar_screen.dart';
 import '../escaner/escaner_screen.dart';
+import '../gangas/gangas_screen.dart';
 import '../lista/lista_screen.dart';
 import '../mapa/mapa_screen.dart';
 import '../ofertas/ofertas_screen.dart';
@@ -34,6 +34,7 @@ class InicioScreen extends ConsumerWidget {
         child: RefreshIndicator(
           edgeOffset: 120,
           onRefresh: () async {
+            ref.read(apiProvider).limpiarCache();
             ref.invalidate(estadoDatosProvider);
             ref.invalidate(radarProvider);
             ref.invalidate(gangasProvider);
@@ -58,12 +59,12 @@ class InicioScreen extends ConsumerWidget {
                         child: EstadoError(error: BackendNoConfigurado()),
                       )
                     : estado.when(
-                        loading: () => const CargandoLista(filas: 3),
+                        loading: () => const CargandoCarrusel(alto: 256),
                         error: (e, _) => EstadoError(error: e, onReintentar: () => ref.invalidate(estadoDatosProvider)),
                         data: (e) => !e.hayDatos
                             ? const Padding(padding: EdgeInsets.only(top: 24), child: AvisoSinDatos())
                             : radar.when(
-                                loading: () => const CargandoLista(filas: 3),
+                                loading: () => const CargandoCarrusel(alto: 256),
                                 error: (err, _) =>
                                     EstadoError(error: err, onReintentar: () => ref.invalidate(radarProvider)),
                                 data: (r) => _Radar(radar: r, conUbicacion: u.disponible),
@@ -113,9 +114,19 @@ class _Encabezado extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(color: RadarColors.navy, borderRadius: BorderRadius.circular(10)),
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [RadarColors.navySoft, RadarColors.navyDeep],
+              ),
+              borderRadius: BorderRadius.circular(11),
+              boxShadow: [
+                BoxShadow(color: RadarColors.navy.withValues(alpha: 0.22), blurRadius: 8, offset: const Offset(0, 3)),
+              ],
+            ),
             child: const Icon(Icons.radar, color: RadarColors.lime, size: 22),
           ),
           const SizedBox(width: 10),
@@ -125,7 +136,7 @@ class _Encabezado extends StatelessWidget {
               alignment: Alignment.centerLeft,
               child: Text(
                 'Radar de Precios',
-                style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, letterSpacing: -0.8, color: cs.onSurface),
+                style: TextStyle(fontSize: 27, fontWeight: FontWeight.w800, letterSpacing: -0.8, color: cs.onSurface),
               ),
             ),
           ),
@@ -141,7 +152,7 @@ class _Encabezado extends StatelessWidget {
   }
 }
 
-/// Buscador fijo con fondo de vidrio esmerilado.
+/// Buscador fijo con fondo de vidrio esmerilado y acceso rápido al escáner.
 class _BuscadorFijo extends SliverPersistentHeaderDelegate {
   @override
   double get minExtent => 62;
@@ -156,28 +167,46 @@ class _BuscadorFijo extends SliverPersistentHeaderDelegate {
     return Consumer(
       builder: (context, ref, _) {
         final cs = Theme.of(context).colorScheme;
+        final oscuro = cs.brightness == Brightness.dark;
         final campo = Padding(
           padding: const EdgeInsets.fromLTRB(16, 9, 16, 9),
           child: Presionable(
-            escala: 0.98,
+            escala: 0.985,
             onTap: () => irABuscar(ref),
             child: Container(
               height: 44,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 13),
               decoration: BoxDecoration(
-                color: cs.brightness == Brightness.dark ? const Color(0xFF1C1C1E) : const Color(0xFFE6E6EB),
-                borderRadius: BorderRadius.circular(12),
+                color: oscuro ? const Color(0xFF1C1C20) : Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: oscuro ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.07),
+                ),
+                boxShadow: oscuro
+                    ? null
+                    : [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8, offset: const Offset(0, 2))],
               ),
               child: Row(
                 children: [
-                  Icon(Icons.search, color: cs.onSurface.withValues(alpha: 0.5), size: 21),
-                  const SizedBox(width: 8),
+                  Icon(Icons.search_rounded, color: cs.primary, size: 21),
+                  const SizedBox(width: 9),
                   Expanded(
                     child: Text(
                       'Buscar productos, marcas o tiendas',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: cs.onSurface.withValues(alpha: 0.5), fontSize: 15.5),
+                      style: TextStyle(color: cs.onSurface.withValues(alpha: 0.52), fontSize: 15),
+                    ),
+                  ),
+                  GestureDetector(
+                    onTap: () => abrirEscaner(context),
+                    child: Container(
+                      padding: const EdgeInsets.all(5),
+                      decoration: BoxDecoration(
+                        color: cs.primary.withValues(alpha: 0.10),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Icon(Icons.qr_code_scanner, size: 17, color: cs.primary),
                     ),
                   ),
                 ],
@@ -204,14 +233,14 @@ class _PromosDelDia extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Padding(
-          padding: EdgeInsets.fromLTRB(20, 14, 20, 6),
+          padding: EdgeInsets.fromLTRB(20, 14, 20, 8),
           child: Text(
             'Promos bancarias de hoy',
-            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, letterSpacing: -0.3),
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, letterSpacing: -0.3),
           ),
         ),
         SizedBox(
-          height: 66,
+          height: 76,
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -219,32 +248,60 @@ class _PromosDelDia extends ConsumerWidget {
             itemBuilder: (_, i) {
               final p = promos[i];
               return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 4),
                 child: SizedBox(
-                  width: 230,
+                  width: 244,
                   child: TarjetaSuave(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    radio: 14,
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                    radio: 16,
                     child: Row(
                       children: [
-                        const Icon(Icons.account_balance_outlined, size: 20, color: RadarColors.advertencia),
-                        const SizedBox(width: 8),
+                        Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: RadarColors.advertencia.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(Icons.account_balance_outlined, size: 19, color: RadarColors.advertencia),
+                        ),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                p.tienda,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontSize: 11.5, color: cs.onSurface.withValues(alpha: 0.55)),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      p.tienda,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: cs.onSurface.withValues(alpha: 0.62),
+                                      ),
+                                    ),
+                                  ),
+                                  if (p.productos > 0)
+                                    Text(
+                                      '${p.productos} prod.',
+                                      style: TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: RadarColors.advertencia.withValues(alpha: 0.9),
+                                      ),
+                                    ),
+                                ],
                               ),
+                              const SizedBox(height: 2),
                               Text(
                                 leyendaCorta(p.texto),
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, height: 1.15),
+                                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, height: 1.18),
                               ),
                             ],
                           ),
@@ -278,18 +335,18 @@ class _AccionesRapidas extends StatelessWidget {
           child: Column(
             children: [
               Container(
-                width: 36,
-                height: 36,
+                width: 38,
+                height: 38,
                 decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(10),
+                  color: color.withValues(alpha: 0.13),
+                  borderRadius: BorderRadius.circular(11),
                 ),
                 child: Icon(icono, color: color, size: 21),
               ),
               const SizedBox(height: 6),
               Text(
                 texto,
-                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: cs.onSurface),
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: cs.onSurface),
                 textAlign: TextAlign.center,
               ),
             ],
@@ -302,7 +359,7 @@ class _AccionesRapidas extends StatelessWidget {
       child: Row(
         children: [
           boton(
-            Icons.local_offer_outlined,
+            Icons.local_offer_rounded,
             'Ofertas',
             RadarColors.rojo,
             () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const OfertasScreen())),
@@ -343,7 +400,7 @@ class _Radar extends StatelessWidget {
           Carrusel(
             titulo: 'Ofertas cerca tuyo',
             subtitulo: 'Solo descuentos reales, sin requisitos de pago',
-            alto: 260,
+            alto: 268,
             accion: 'Ver todas',
             onAccion: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const OfertasScreen())),
             hijos: [for (final o in radar.cerca) TarjetaOferta(oferta: o, compacta: true)],
@@ -357,7 +414,7 @@ class _Radar extends StatelessWidget {
           Carrusel(
             titulo: s.$2,
             subtitulo: s.$3,
-            alto: 236,
+            alto: 244,
             hijos: [for (final d in radar.seccion(s.$1)) TarjetaDestacado(destacado: d, seccion: s.$1)],
           ),
         if (!hayAlgo)

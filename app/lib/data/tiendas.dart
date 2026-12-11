@@ -662,17 +662,33 @@ class ProgresoTiendas {
 
 /// Consulta las búsquedas públicas de cada tienda desde el celular. Cada tienda tiene su propio
 /// límite de tiempo: si una falla o tarda, las demás siguen apareciendo.
+class _CacheTienda {
+  const _CacheTienda(this.resultados, this.expira);
+  final List<OfertaTienda> resultados;
+  final DateTime expira;
+  bool get vigente => DateTime.now().isBefore(expira);
+}
+
 class ConectorTiendas {
-  ConectorTiendas({http.Client? cliente, this.tiempoPorTienda = const Duration(seconds: 9)})
+  ConectorTiendas({http.Client? cliente, this.tiempoPorTienda = const Duration(seconds: 6)})
     : _http = cliente ?? http.Client();
 
   final http.Client _http;
   final Duration tiempoPorTienda;
+  final Map<String, _CacheTienda> _cache = {};
+  static const _ttlCache = Duration(minutes: 5);
 
   static const _ua =
       'Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) '
-      'Chrome/131.0 Mobile Safari/537.36 RadarDePreciosAR/1.1';
-  static const _headers = {'User-Agent': _ua, 'Accept': 'application/json', 'Accept-Language': 'es-AR,es;q=0.9'};
+      'Chrome/131.0 Mobile Safari/537.36 RadarDePreciosAR/1.2';
+  static const _headers = {
+    'User-Agent': _ua,
+    'Accept': 'application/json',
+    'Accept-Language': 'es-AR,es;q=0.9',
+    'Accept-Encoding': 'gzip',
+  };
+
+  void limpiarCache() => _cache.clear();
 
   Future<Object?> _json(Uri uri, {String? body}) async {
     final res = body == null
@@ -683,11 +699,21 @@ class ConectorTiendas {
     return jsonDecode(utf8.decode(res.bodyBytes));
   }
 
-  /// Busca en una tienda. Devuelve hasta [limite] productos.
+  /// Busca en una tienda (con caché en memoria de 5 minutos). Devuelve hasta [limite] productos.
   Future<List<OfertaTienda>> buscar(Tienda t, String texto, {int limite = 12}) async {
     final q = texto.trim();
     if (q.isEmpty || !t.consultable) return const [];
     final n = limite.clamp(1, 50);
+    final clave = '${t.id}|${q.toLowerCase()}|$n';
+    final hit = _cache[clave];
+    if (hit != null && hit.vigente) return hit.resultados;
+    final lista = await _buscarSinCache(t, q, n);
+    if (_cache.length > 200) _cache.clear();
+    _cache[clave] = _CacheTienda(lista, DateTime.now().add(_ttlCache));
+    return lista;
+  }
+
+  Future<List<OfertaTienda>> _buscarSinCache(Tienda t, String q, int n) async {
     switch (t.plataforma) {
       case 'vtex':
         final j = await _json(
@@ -761,16 +787,21 @@ class ConectorTiendas {
     return null;
   }
 
-  /// Busca en todas las tiendas en paralelo y va emitiendo el progreso.
-  Stream<ProgresoTiendas> buscarEnTodas(List<Tienda> tiendas, String texto, {int porTienda = 8}) {
+  /// Busca en todas las tiendas con concurrencia controlada (hasta 8 en paralelo) y
+  /// emisiones agrupadas para evitar saltos bruscos de pantalla.
+  Stream<ProgresoTiendas> buscarEnTodas(List<Tienda> tiendas, String texto, {int porTienda = 8, int concurrencia = 8}) {
     final control = StreamController<ProgresoTiendas>();
     final consultables = tiendas.where((t) => t.consultable).toList();
     final resultados = <OfertaTienda>[];
     final pendientes = {for (final t in consultables) t.id};
     final fallidas = <String, String>{};
+    Timer? lote;
+    var cancelado = false;
 
-    void emitir() {
-      if (control.isClosed) return;
+    void emitirAhora() {
+      lote?.cancel();
+      lote = null;
+      if (control.isClosed || cancelado) return;
       control.add(
         ProgresoTiendas(
           resultados: List.unmodifiable(resultados),
@@ -782,25 +813,47 @@ class ConectorTiendas {
       if (pendientes.isEmpty) control.close();
     }
 
+    void programarEmision() {
+      if (pendientes.isEmpty) {
+        emitirAhora();
+        return;
+      }
+      lote ??= Timer(const Duration(milliseconds: 120), emitirAhora);
+    }
+
+    control.onCancel = () {
+      cancelado = true;
+      lote?.cancel();
+    };
+
     control.onListen = () {
-      emitir();
-      for (final t in consultables) {
-        buscar(t, texto, limite: porTienda)
-            .timeout(tiempoPorTienda)
-            .then((r) {
-              resultados.addAll(r);
-            })
-            .catchError((Object e) {
+      emitirAhora();
+      if (consultables.isEmpty) return;
+      var cursor = 0;
+      final workers = concurrencia.clamp(1, consultables.length);
+      Future<void> worker() async {
+        while (!cancelado && cursor < consultables.length) {
+          final t = consultables[cursor++];
+          try {
+            final r = await buscar(t, texto, limite: porTienda).timeout(tiempoPorTienda);
+            if (!cancelado) resultados.addAll(r);
+          } catch (e) {
+            if (!cancelado) {
               fallidas[t.id] = e is TimeoutException
                   ? 'tardó demasiado'
                   : e is TiendaNoDisponible
                   ? e.motivo
                   : 'sin conexión con la tienda';
-            })
-            .whenComplete(() {
-              pendientes.remove(t.id);
-              emitir();
-            });
+            }
+          } finally {
+            pendientes.remove(t.id);
+            programarEmision();
+          }
+        }
+      }
+
+      for (var i = 0; i < workers; i++) {
+        unawaited(worker());
       }
     };
     return control.stream;

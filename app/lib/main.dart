@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,10 +12,17 @@ import 'core/theme.dart';
 import 'data/almacen_local.dart';
 import 'features/shell/app_shell.dart';
 import 'features/shell/bienvenida_screen.dart';
+import 'services/cache_imagenes.dart';
 import 'state/providers.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Caché de imágenes en RAM ampliada para evitar redescargas al navegar o scrollear.
+  PaintingBinding.instance.imageCache.maximumSize = 350;
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 120 * 1024 * 1024;
+  unawaited(CacheDiscoImagenes.instancia.limpiarAntiguas());
+
   await initializeDateFormatting('es_AR');
   final prefs = await SharedPreferences.getInstance();
 

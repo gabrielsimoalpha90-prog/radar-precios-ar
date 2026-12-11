@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -5,6 +9,7 @@ import '../core/formato.dart';
 import '../core/promo_calc.dart';
 import '../core/theme.dart';
 import '../data/api.dart';
+import '../services/cache_imagenes.dart';
 import '../state/providers.dart';
 import 'ubicacion_sheet.dart';
 
@@ -38,9 +43,52 @@ const iconosCategoria = <String, IconData>{
 
 IconData iconoCategoria(String? nombre) => iconosCategoria[nombre] ?? Icons.shopping_bag_outlined;
 
-/// Foto del producto con carga diferida y fundido. Si la foto falla, prueba las de respaldo
-/// (la misma foto en otra tienda) y después Open Food Facts por código de barras; si no hay
-/// ninguna, muestra un ícono prolijo.
+/// Esqueleto animado suave (shimmer liviano sin dependencias externas).
+class ShimmerBox extends StatefulWidget {
+  const ShimmerBox({super.key, this.width, this.height, this.radio = 10});
+
+  final double? width;
+  final double? height;
+  final double radio;
+
+  @override
+  State<ShimmerBox> createState() => _ShimmerBoxState();
+}
+
+class _ShimmerBoxState extends State<ShimmerBox> with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1100),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final oscuro = cs.brightness == Brightness.dark;
+    final base = oscuro ? const Color(0xFF232328) : const Color(0xFFE7E9F0);
+    final brillo = oscuro ? const Color(0xFF32323A) : const Color(0xFFF3F4F8);
+    return AnimatedBuilder(
+      animation: _ctrl,
+      builder: (_, _) => Container(
+        width: widget.width,
+        height: widget.height,
+        decoration: BoxDecoration(
+          color: Color.lerp(base, brillo, Curves.easeInOut.transform(_ctrl.value)),
+          borderRadius: BorderRadius.circular(widget.radio),
+        ),
+      ),
+    );
+  }
+}
+
+/// Foto del producto con caché en disco + RAM, redimensionamiento dinámico de CDN,
+/// cabeceras móviles, shimmer mientras carga y respaldo automático por tiendas y EAN.
 class ImagenProducto extends ConsumerStatefulWidget {
   const ImagenProducto({
     super.key,
@@ -63,6 +111,8 @@ class ImagenProducto extends ConsumerStatefulWidget {
 
 class _ImagenProductoState extends ConsumerState<ImagenProducto> {
   int _indice = 0;
+  String? _urlDisco;
+  File? _archivoDisco;
 
   List<String> get _urls => {
     if (widget.url != null && widget.url!.startsWith('http')) widget.url!,
@@ -72,41 +122,96 @@ class _ImagenProductoState extends ConsumerState<ImagenProducto> {
   @override
   void didUpdateWidget(covariant ImagenProducto old) {
     super.didUpdateWidget(old);
-    if (old.url != widget.url) _indice = 0;
+    if (old.url != widget.url || old.ean != widget.ean) {
+      _indice = 0;
+      _urlDisco = null;
+      _archivoDisco = null;
+    }
   }
 
   void _siguiente() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) setState(() => _indice++);
+      if (mounted) {
+        setState(() {
+          _indice++;
+          _urlDisco = null;
+          _archivoDisco = null;
+        });
+      }
     });
   }
 
-  Widget _foto(String url, Widget placeholder) {
+  void _buscarEnDisco(String urlOpt) {
+    if (kIsWeb || _urlDisco == urlOpt) return;
+    _urlDisco = urlOpt;
+    unawaited(
+      CacheDiscoImagenes.instancia.obtenerEnDisco(urlOpt).then((f) {
+        if (!mounted || _urlDisco != urlOpt) return;
+        if (f != null) {
+          setState(() => _archivoDisco = f);
+        } else {
+          // Guarda en disco en segundo plano para próximas aperturas.
+          unawaited(CacheDiscoImagenes.instancia.descargarYGuardar(urlOpt));
+        }
+      }),
+    );
+  }
+
+  Widget _foto(String rawUrl, Widget placeholder, double dpr) {
     final t = widget.tamano;
+    final anchoPx = (t * dpr).round().clamp(96, 600);
+    final urlOpt = optimizarUrlImagen(rawUrl, anchoPx: anchoPx);
+    _buscarEnDisco(urlOpt);
+
+    final pad = (t * 0.06).clamp(2.0, 6.0);
+    final archivo = _urlDisco == urlOpt ? _archivoDisco : null;
+
+    Widget envolver(Widget img, bool lista) => AnimatedOpacity(
+      opacity: lista ? 1 : 0,
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOut,
+      child: ColoredBox(
+        color: lista ? Colors.white : Colors.transparent,
+        child: Padding(padding: EdgeInsets.all(pad), child: img),
+      ),
+    );
+
+    final imagenWidget = archivo != null
+        ? Image.file(
+            archivo,
+            width: t,
+            height: t,
+            fit: BoxFit.contain,
+            cacheWidth: anchoPx,
+            filterQuality: FilterQuality.medium,
+            gaplessPlayback: true,
+            frameBuilder: (_, child, frame, sincronica) => sincronica ? envolver(child, true) : envolver(child, frame != null),
+            errorBuilder: (_, _, _) {
+              _siguiente();
+              return const SizedBox.shrink();
+            },
+          )
+        : Image.network(
+            urlOpt,
+            headers: headersImagen,
+            width: t,
+            height: t,
+            fit: BoxFit.contain,
+            cacheWidth: anchoPx,
+            filterQuality: FilterQuality.medium,
+            gaplessPlayback: true,
+            frameBuilder: (_, child, frame, sincronica) => sincronica ? envolver(child, true) : envolver(child, frame != null),
+            errorBuilder: (_, _, _) {
+              _siguiente();
+              return const SizedBox.shrink();
+            },
+          );
+
     return Stack(
       fit: StackFit.expand,
       children: [
-        placeholder,
-        Image.network(
-          url,
-          width: t,
-          height: t,
-          fit: BoxFit.contain,
-          cacheWidth: (t * 3).round(),
-          gaplessPlayback: true,
-          frameBuilder: (context, child, frame, sincronica) => sincronica
-              ? child
-              : AnimatedOpacity(
-                  opacity: frame == null ? 0 : 1,
-                  duration: const Duration(milliseconds: 250),
-                  curve: Curves.easeOut,
-                  child: ColoredBox(color: frame == null ? Colors.transparent : Colors.white, child: child),
-                ),
-          errorBuilder: (_, _, _) {
-            _siguiente();
-            return const SizedBox.shrink();
-          },
-        ),
+        ShimmerBox(width: t, height: t, radio: t * 0.2),
+        imagenWidget,
       ],
     );
   }
@@ -114,8 +219,11 @@ class _ImagenProductoState extends ConsumerState<ImagenProducto> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final oscuro = cs.brightness == Brightness.dark;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
     final t = widget.tamano;
-    final radio = BorderRadius.circular(t * 0.22);
+    final radio = BorderRadius.circular(t * 0.2);
+
     final placeholder = DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -125,26 +233,36 @@ class _ImagenProductoState extends ConsumerState<ImagenProducto> {
         ),
       ),
       child: Center(
-        child: Icon(widget.icono, color: cs.onSurface.withValues(alpha: 0.35), size: t * 0.46),
+        child: Icon(widget.icono, color: cs.onSurface.withValues(alpha: 0.34), size: t * 0.44),
       ),
     );
+
     final urls = _urls;
     Widget contenido;
     if (_indice < urls.length) {
-      contenido = _foto(urls[_indice], placeholder);
+      contenido = _foto(urls[_indice], placeholder, dpr);
     } else if (widget.ean != null && widget.ean!.length >= 8) {
       contenido = ref
           .watch(fotoPorEanProvider(widget.ean!))
           .maybeWhen(
-            data: (u) => u == null || urls.contains(u) ? placeholder : _foto(u, placeholder),
+            data: (u) => u == null || urls.contains(u) ? placeholder : _foto(u, placeholder, dpr),
             orElse: () => placeholder,
           );
     } else {
       contenido = placeholder;
     }
-    return ClipRRect(
-      borderRadius: radio,
-      child: SizedBox(width: t, height: t, child: contenido),
+
+    return Container(
+      width: t,
+      height: t,
+      decoration: BoxDecoration(
+        borderRadius: radio,
+        border: Border.all(
+          color: oscuro ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.06),
+          width: 0.8,
+        ),
+      ),
+      child: ClipRRect(borderRadius: radio, child: contenido),
     );
   }
 }
@@ -277,7 +395,7 @@ class EstadoError extends StatelessWidget {
   }
 }
 
-/// Esqueleto mientras carga una lista.
+/// Esqueleto animado tipo shimmer mientras carga una lista de productos u ofertas.
 class CargandoLista extends StatelessWidget {
   const CargandoLista({super.key, this.filas = 6});
 
@@ -285,34 +403,107 @@ class CargandoLista extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = Theme.of(context).colorScheme.surfaceContainerHigh;
     return Column(
       children: List.generate(
         filas,
-        (i) => Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-          child: Row(
-            children: [
-              Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(12)),
+        (_) => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const ShimmerBox(width: 64, height: 64, radio: 14),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ShimmerBox(height: 14, width: double.infinity, radio: 6),
+                        SizedBox(height: 8),
+                        ShimmerBox(height: 12, width: 150, radio: 6),
+                        SizedBox(height: 10),
+                        Row(
+                          children: [
+                            ShimmerBox(height: 20, width: 72, radio: 999),
+                            SizedBox(width: 6),
+                            ShimmerBox(height: 20, width: 64, radio: 999),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  const Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      ShimmerBox(height: 18, width: 72, radio: 6),
+                      SizedBox(height: 6),
+                      ShimmerBox(height: 12, width: 48, radio: 6),
+                    ],
+                  ),
+                ],
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(height: 14, width: double.infinity, color: c),
-                    const SizedBox(height: 8),
-                    Container(height: 12, width: 140, color: c),
-                  ],
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Esqueleto animado para carruseles horizontales (Gangas y Ofertas).
+class CargandoCarrusel extends StatelessWidget {
+  const CargandoCarrusel({super.key, this.alto = 290, this.items = 3});
+
+  final double alto;
+  final int items;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Padding(
+          padding: EdgeInsets.fromLTRB(20, 18, 20, 12),
+          child: ShimmerBox(height: 22, width: 170, radio: 8),
+        ),
+        SizedBox(
+          height: alto,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            physics: const NeverScrollableScrollPhysics(),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            itemCount: items,
+            separatorBuilder: (_, _) => const SizedBox(width: 10),
+            itemBuilder: (_, _) => SizedBox(
+              width: 174,
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Center(child: ShimmerBox(width: 104, height: 104, radio: 18)),
+                      const SizedBox(height: 12),
+                      const ShimmerBox(height: 14, width: double.infinity, radio: 6),
+                      const SizedBox(height: 6),
+                      const ShimmerBox(height: 12, width: 110, radio: 6),
+                      const Spacer(),
+                      const ShimmerBox(height: 11, width: 64, radio: 5),
+                      const SizedBox(height: 6),
+                      const ShimmerBox(height: 20, width: 96, radio: 6),
+                      const SizedBox(height: 8),
+                      const ShimmerBox(height: 18, width: 120, radio: 999),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -367,7 +558,7 @@ class ChipInfo extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: (color ?? cs.onSurface).withValues(alpha: 0.08),
+        color: (color ?? cs.onSurface).withValues(alpha: 0.09),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
@@ -452,8 +643,15 @@ class BarraUbicacion extends ConsumerWidget {
     final radio = ref.watch(ajustesProvider.select((a) => a.radioKm));
     final cs = Theme.of(context).colorScheme;
     return Material(
-      color: cs.surfaceContainer,
-      borderRadius: BorderRadius.circular(16),
+      color: cs.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(
+          color: cs.brightness == Brightness.dark
+              ? Colors.white.withValues(alpha: 0.07)
+              : Colors.black.withValues(alpha: 0.05),
+        ),
+      ),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: () => mostrarSelectorUbicacion(context),
@@ -461,12 +659,20 @@ class BarraUbicacion extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           child: Row(
             children: [
-              Icon(
-                u.disponible
-                    ? (u.origen == OrigenUbicacion.gps ? Icons.my_location : Icons.location_city)
-                    : Icons.location_off_outlined,
-                size: 20,
-                color: cs.primary,
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: cs.primary.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Icon(
+                  u.disponible
+                      ? (u.origen == OrigenUbicacion.gps ? Icons.my_location : Icons.location_city)
+                      : Icons.location_off_outlined,
+                  size: 17,
+                  color: cs.primary,
+                ),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -483,7 +689,7 @@ class BarraUbicacion extends ConsumerWidget {
               ),
               Text(
                 'Cambiar',
-                style: TextStyle(color: cs.primary, fontWeight: FontWeight.w700),
+                style: TextStyle(color: cs.primary, fontWeight: FontWeight.w700, fontSize: 13.5),
               ),
             ],
           ),

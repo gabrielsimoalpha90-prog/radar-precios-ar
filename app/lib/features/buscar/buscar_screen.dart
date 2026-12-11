@@ -70,7 +70,7 @@ class _BuscarScreenState extends ConsumerState<BuscarScreen> {
 
   void _alEscribir(String q) {
     _espera?.cancel();
-    _espera = Timer(const Duration(milliseconds: 450), () => _nuevaBusqueda(q));
+    _espera = Timer(const Duration(milliseconds: 300), () => _nuevaBusqueda(q));
   }
 
   void _nuevaBusqueda(String q) {
@@ -144,7 +144,7 @@ class _BuscarScreenState extends ConsumerState<BuscarScreen> {
   @override
   Widget build(BuildContext context) {
     ref.listen<int>(pedidoBusquedaProvider, (_, _) {
-      Future<void>.delayed(const Duration(milliseconds: 150), () {
+      Future<void>.delayed(const Duration(milliseconds: 120), () {
         if (mounted) _foco.requestFocus();
       });
     });
@@ -165,26 +165,29 @@ class _BuscarScreenState extends ConsumerState<BuscarScreen> {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 12,
-        title: TextField(
-          controller: _texto,
-          focusNode: _foco,
-          textInputAction: TextInputAction.search,
-          onChanged: _alEscribir,
-          onSubmitted: _nuevaBusqueda,
-          decoration: InputDecoration(
-            hintText: 'Buscar productos o código EAN',
-            prefixIcon: const Icon(Icons.search),
-            isDense: true,
-            suffixIcon: _texto.text.isEmpty
-                ? null
-                : IconButton(
-                    tooltip: 'Borrar',
-                    icon: const Icon(Icons.close),
-                    onPressed: () {
-                      _texto.clear();
-                      _nuevaBusqueda('');
-                    },
-                  ),
+        title: ValueListenableBuilder<TextEditingValue>(
+          valueListenable: _texto,
+          builder: (_, val, _) => TextField(
+            controller: _texto,
+            focusNode: _foco,
+            textInputAction: TextInputAction.search,
+            onChanged: _alEscribir,
+            onSubmitted: _nuevaBusqueda,
+            decoration: InputDecoration(
+              hintText: 'Buscar productos o código EAN',
+              prefixIcon: const Icon(Icons.search),
+              isDense: true,
+              suffixIcon: val.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Borrar',
+                      icon: const Icon(Icons.close),
+                      onPressed: () {
+                        _texto.clear();
+                        _nuevaBusqueda('');
+                      },
+                    ),
+            ),
           ),
         ),
         actions: [

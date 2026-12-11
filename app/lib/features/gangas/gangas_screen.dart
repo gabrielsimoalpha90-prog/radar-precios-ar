@@ -24,6 +24,13 @@ IconData iconoRubro(String? rubro) => switch (rubro) {
   _ => Icons.local_offer_outlined,
 };
 
+Color _colorRanking(int ranking, ColorScheme cs) => switch (ranking) {
+  1 => RadarColors.oro,
+  2 => RadarColors.plata,
+  3 => RadarColors.bronce,
+  _ => cs.onSurface,
+};
+
 /// Abre un link en el navegador del teléfono (o en la app de la tienda si está instalada).
 Future<void> abrirEnlace(BuildContext context, Uri? uri) async {
   if (uri == null) return;
@@ -127,8 +134,9 @@ class TarjetaGanga extends StatelessWidget {
   Widget build(BuildContext context) {
     final g = ganga;
     final cs = Theme.of(context).colorScheme;
+    final ahorro = g.precioAnterior - g.precioActual;
     return SizedBox(
-      width: 176,
+      width: 182,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(4, 4, 4, 12),
         child: TarjetaSuave(
@@ -140,7 +148,7 @@ class TarjetaGanga extends StatelessWidget {
               Stack(
                 children: [
                   Center(
-                    child: ImagenProducto(url: g.imagenUrl, ean: g.ean, tamano: 108, icono: iconoRubro(g.rubro)),
+                    child: ImagenProducto(url: g.imagenUrl, ean: g.ean, tamano: 110, icono: iconoRubro(g.rubro)),
                   ),
                   Positioned(left: 0, top: 0, child: BadgeDescuento(g.porcentaje)),
                   if (ranking != null)
@@ -148,13 +156,23 @@ class TarjetaGanga extends StatelessWidget {
                       right: 0,
                       top: 0,
                       child: Container(
-                        width: 22,
-                        height: 22,
+                        width: 24,
+                        height: 24,
                         alignment: Alignment.center,
-                        decoration: BoxDecoration(color: cs.onSurface, shape: BoxShape.circle),
+                        decoration: BoxDecoration(
+                          color: _colorRanking(ranking!, cs),
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 4, offset: const Offset(0, 1)),
+                          ],
+                        ),
                         child: Text(
                           '$ranking',
-                          style: TextStyle(color: cs.surface, fontSize: 11, fontWeight: FontWeight.w800),
+                          style: TextStyle(
+                            color: ranking! <= 3 ? Colors.white : cs.surface,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ),
                     ),
@@ -166,14 +184,14 @@ class TarjetaGanga extends StatelessWidget {
                 g.nombre,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.2),
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, height: 1.2),
               ),
               const SizedBox(height: 2),
               Text(
                 g.tienda,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 11.5, color: cs.onSurface.withValues(alpha: 0.55)),
+                style: TextStyle(fontSize: 11.5, color: cs.onSurface.withValues(alpha: 0.56)),
               ),
               const Spacer(),
               Text(
@@ -182,6 +200,7 @@ class TarjetaGanga extends StatelessWidget {
                   fontSize: 11.5,
                   color: cs.onSurface.withValues(alpha: 0.45),
                   decoration: TextDecoration.lineThrough,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
               FittedBox(
@@ -189,7 +208,12 @@ class TarjetaGanga extends StatelessWidget {
                 alignment: Alignment.centerLeft,
                 child: Text(
                   Formato.pesos(g.precioActual),
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -0.4),
+                  style: const TextStyle(
+                    fontSize: 18.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.4,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
                 ),
               ),
               const SizedBox(height: 4),
@@ -205,6 +229,8 @@ class TarjetaGanga extends StatelessWidget {
                             relleno: false,
                             chica: true,
                           )
+                        : ahorro >= 100
+                        ? BadgeAhorro(ahorro, chica: true)
                         : Text(
                             g.textoBase,
                             maxLines: 1,
@@ -223,7 +249,7 @@ class TarjetaGanga extends StatelessWidget {
   }
 }
 
-/// Fila completa (pantalla de gangas): foto, badges, precios, medios de pago y acciones.
+/// Fila completa (pantalla de gangas): foto, badges, precios, ahorro en pesos, medios de pago y acciones.
 class FilaGanga extends StatelessWidget {
   const FilaGanga({super.key, required this.ganga, this.ranking});
 
@@ -235,6 +261,7 @@ class FilaGanga extends StatelessWidget {
     final g = ganga;
     final cs = Theme.of(context).colorScheme;
     final enlace = g.enlace;
+    final ahorro = g.precioAnterior - g.precioActual;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
       child: TarjetaSuave(
@@ -246,7 +273,7 @@ class FilaGanga extends StatelessWidget {
             Stack(
               clipBehavior: Clip.none,
               children: [
-                ImagenProducto(url: g.imagenUrl, ean: g.ean, tamano: 84, icono: iconoRubro(g.rubro)),
+                ImagenProducto(url: g.imagenUrl, ean: g.ean, tamano: 86, icono: iconoRubro(g.rubro)),
                 if (ranking != null)
                   Positioned(
                     left: -6,
@@ -255,10 +282,14 @@ class FilaGanga extends StatelessWidget {
                       width: 24,
                       height: 24,
                       alignment: Alignment.center,
-                      decoration: BoxDecoration(color: cs.onSurface, shape: BoxShape.circle),
+                      decoration: BoxDecoration(color: _colorRanking(ranking!, cs), shape: BoxShape.circle),
                       child: Text(
                         '$ranking',
-                        style: TextStyle(color: cs.surface, fontSize: 12, fontWeight: FontWeight.w800),
+                        style: TextStyle(
+                          color: ranking! <= 3 ? Colors.white : cs.surface,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
                   ),
@@ -274,8 +305,9 @@ class FilaGanga extends StatelessWidget {
                     runSpacing: 4,
                     children: [
                       BadgeDescuento(g.porcentaje),
-                      if (g.mejorDelRubro) const BadgeMejorPrecio(),
-                      if (g.conCuotasSinInteres) BadgeCuotas(g.cuotasSinInteres!),
+                      if (ahorro >= 100) BadgeAhorro(ahorro, chica: true),
+                      if (g.mejorDelRubro) const BadgeMejorPrecio(chica: true),
+                      if (g.conCuotasSinInteres) BadgeCuotas(g.cuotasSinInteres!, chica: true),
                     ],
                   ),
                   const SizedBox(height: 6),
@@ -283,14 +315,14 @@ class FilaGanga extends StatelessWidget {
                     g.nombre,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, height: 1.2),
+                    style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, height: 1.2),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     [g.tienda, if (g.localidad != null) g.localidad!].join(' · '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12.5, color: cs.onSurface.withValues(alpha: 0.55)),
+                    style: TextStyle(fontSize: 12.5, color: cs.onSurface.withValues(alpha: 0.56)),
                   ),
                   const SizedBox(height: 6),
                   Wrap(
@@ -299,7 +331,12 @@ class FilaGanga extends StatelessWidget {
                     children: [
                       Text(
                         Formato.pesos(g.precioActual),
-                        style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, letterSpacing: -0.4),
+                        style: const TextStyle(
+                          fontSize: 19.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.4,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
                       ),
                       Padding(
                         padding: const EdgeInsets.only(bottom: 2),
@@ -309,12 +346,13 @@ class FilaGanga extends StatelessWidget {
                             fontSize: 13,
                             color: cs.onSurface.withValues(alpha: 0.45),
                             decoration: TextDecoration.lineThrough,
+                            fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
                       ),
                     ],
                   ),
-                  Text(g.textoBase, style: TextStyle(fontSize: 11.5, color: cs.onSurface.withValues(alpha: 0.5))),
+                  Text(g.textoBase, style: TextStyle(fontSize: 11.5, color: cs.onSurface.withValues(alpha: 0.52))),
                   if (g.promoLeyenda != null || g.descuentos.isNotEmpty) ...[
                     const SizedBox(height: 6),
                     Text(
@@ -380,7 +418,7 @@ class _SeccionGangasState extends ConsumerState<SeccionGangas> {
   Widget build(BuildContext context) {
     final gangas = ref.watch(gangasProvider);
     return gangas.when(
-      loading: () => const SizedBox(height: 300, child: Center(child: CircularProgressIndicator())),
+      loading: () => const CargandoCarrusel(alto: 310),
       error: (_, _) => const SizedBox.shrink(),
       data: (d) {
         if (d.vacio) return const SizedBox.shrink();
@@ -390,7 +428,7 @@ class _SeccionGangasState extends ConsumerState<SeccionGangas> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 8, 2),
+              padding: const EdgeInsets.fromLTRB(20, 18, 8, 4),
               child: Row(
                 children: [
                   const Expanded(
@@ -420,9 +458,9 @@ class _SeccionGangasState extends ConsumerState<SeccionGangas> {
               ),
             ),
             SizedBox(
-              height: 334,
+              height: 342,
               child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 220),
+                duration: const Duration(milliseconds: 200),
                 child: ListView.builder(
                   key: ValueKey(_vista),
                   scrollDirection: Axis.horizontal,
@@ -451,7 +489,11 @@ class _SeccionGangasState extends ConsumerState<SeccionGangas> {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
           padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: BoxDecoration(color: sel ? cs.primary : cs.surface, borderRadius: BorderRadius.circular(999)),
+          decoration: BoxDecoration(
+            color: sel ? cs.primary : cs.surface,
+            borderRadius: BorderRadius.circular(999),
+            border: sel ? null : Border.all(color: cs.outlineVariant.withValues(alpha: 0.7)),
+          ),
           child: Row(
             children: [
               Icon(icono, size: 16, color: sel ? Colors.white : cs.onSurface.withValues(alpha: 0.7)),
@@ -468,7 +510,9 @@ class _SeccionGangasState extends ConsumerState<SeccionGangas> {
   }
 }
 
-/// Pantalla completa: Top 10 del día y gangas por rubro.
+enum _OrdenGangas { descuento, ahorro, precio }
+
+/// Pantalla completa: Top 10 del día y gangas por rubro, con ordenamiento y filtros rápidos.
 class GangasScreen extends ConsumerStatefulWidget {
   const GangasScreen({super.key, this.rubroInicial = 'top'});
 
@@ -480,6 +524,9 @@ class GangasScreen extends ConsumerStatefulWidget {
 
 class _GangasScreenState extends ConsumerState<GangasScreen> {
   late String _vista = widget.rubroInicial;
+  _OrdenGangas _orden = _OrdenGangas.descuento;
+  bool _soloCuotas = false;
+  bool _soloBancarias = false;
 
   @override
   Widget build(BuildContext context) {
@@ -489,6 +536,7 @@ class _GangasScreenState extends ConsumerState<GangasScreen> {
       appBar: AppBar(title: const Text('Gangas')),
       body: RefreshIndicator(
         onRefresh: () async {
+          ref.read(apiProvider).limpiarCache();
           ref.invalidate(gangasProvider);
           await ref.read(gangasProvider.future).catchError((_) => const GangasDelDia(items: []));
         },
@@ -499,7 +547,20 @@ class _GangasScreenState extends ConsumerState<GangasScreen> {
           ),
           data: (d) {
             final rubros = d.rubrosConDatos;
-            final items = _vista == 'top' ? d.top : d.deRubro(Rubro.desde(_vista) ?? Rubro.supermercado);
+            final base = _vista == 'top' ? d.top : d.deRubro(Rubro.desde(_vista) ?? Rubro.supermercado);
+            final items = base.where((g) {
+              if (_soloCuotas && !g.conCuotasSinInteres) return false;
+              if (_soloBancarias && !g.conPromoBancaria) return false;
+              return true;
+            }).toList();
+            switch (_orden) {
+              case _OrdenGangas.descuento:
+                items.sort((a, b) => b.descuentoReal.compareTo(a.descuentoReal));
+              case _OrdenGangas.ahorro:
+                items.sort((a, b) => (b.precioAnterior - b.precioActual).compareTo(a.precioAnterior - a.precioActual));
+              case _OrdenGangas.precio:
+                items.sort((a, b) => a.precioActual.compareTo(b.precioActual));
+            }
             return ListView(
               padding: EdgeInsets.only(bottom: 24 + MediaQuery.paddingOf(context).bottom),
               children: [
@@ -516,18 +577,80 @@ class _GangasScreenState extends ConsumerState<GangasScreen> {
                   ),
                 ),
                 const SizedBox(height: 6),
+                SizedBox(
+                  height: 40,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: ChoiceChip(
+                          label: const Text('Mayor %'),
+                          selected: _orden == _OrdenGangas.descuento,
+                          onSelected: (_) => setState(() => _orden = _OrdenGangas.descuento),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: ChoiceChip(
+                          label: const Text('Mayor ahorro \$'),
+                          selected: _orden == _OrdenGangas.ahorro,
+                          onSelected: (_) => setState(() => _orden = _OrdenGangas.ahorro),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: ChoiceChip(
+                          label: const Text('Menor precio'),
+                          selected: _orden == _OrdenGangas.precio,
+                          onSelected: (_) => setState(() => _orden = _OrdenGangas.precio),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: FilterChip(
+                          label: const Text('Cuotas s/i'),
+                          selected: _soloCuotas,
+                          onSelected: (v) => setState(() => _soloCuotas = v),
+                        ),
+                      ),
+                      FilterChip(
+                        label: const Text('Promo bancaria'),
+                        selected: _soloBancarias,
+                        onSelected: (v) => setState(() => _soloBancarias = v),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 6),
                 if (items.isEmpty)
-                  const EstadoVacio(
+                  EstadoVacio(
                     icono: Icons.hourglass_empty,
-                    titulo: 'Todavía no hay gangas en este rubro',
-                    mensaje:
-                        'Las gangas aparecen cuando el precio baja de verdad frente a otras tiendas o a su precio anterior.',
+                    titulo: _soloCuotas || _soloBancarias
+                        ? 'Sin gangas con esos filtros'
+                        : 'Todavía no hay gangas en este rubro',
+                    mensaje: _soloCuotas || _soloBancarias
+                        ? 'Probá sacando los filtros de cuotas o promo bancaria.'
+                        : 'Las gangas aparecen cuando el precio baja de verdad frente a otras tiendas o a su precio anterior.',
+                    accion: _soloCuotas || _soloBancarias ? 'Limpiar filtros' : null,
+                    onAccion: _soloCuotas || _soloBancarias
+                        ? () => setState(() {
+                            _soloCuotas = false;
+                            _soloBancarias = false;
+                          })
+                        : null,
                   )
                 else
                   for (var i = 0; i < items.length; i++)
                     Aparicion(
                       indice: i,
-                      child: FilaGanga(ganga: items[i], ranking: _vista == 'top' ? i + 1 : null),
+                      child: FilaGanga(
+                        ganga: items[i],
+                        ranking: _vista == 'top' && _orden == _OrdenGangas.descuento && !_soloCuotas && !_soloBancarias
+                            ? i + 1
+                            : null,
+                      ),
                     ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
@@ -557,7 +680,11 @@ class _GangasScreenState extends ConsumerState<GangasScreen> {
           duration: const Duration(milliseconds: 180),
           padding: const EdgeInsets.symmetric(horizontal: 14),
           alignment: Alignment.center,
-          decoration: BoxDecoration(color: sel ? cs.primary : cs.surface, borderRadius: BorderRadius.circular(999)),
+          decoration: BoxDecoration(
+            color: sel ? cs.primary : cs.surface,
+            borderRadius: BorderRadius.circular(999),
+            border: sel ? null : Border.all(color: cs.outlineVariant.withValues(alpha: 0.7)),
+          ),
           child: Text(
             texto,
             style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: sel ? Colors.white : cs.onSurface),

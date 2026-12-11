@@ -37,12 +37,25 @@ String mensajeError(Object error) {
   return 'Ocurrió un error inesperado. Probá de nuevo.';
 }
 
-/// Acceso a las funciones del backend (Supabase / PostgreSQL).
+class _EntradaCache {
+  const _EntradaCache(this.valor, this.expira);
+  final Object? valor;
+  final DateTime expira;
+  bool get vigente => DateTime.now().isBefore(expira);
+}
+
+/// Acceso a las funciones del backend (Supabase / PostgreSQL) con caché en memoria con TTL
+/// para respuestas instantáneas al volver entre pantallas y filtros.
 class ApiRadar {
   ApiRadar(this._client);
 
   final SupabaseClient? _client;
-  static const _timeout = Duration(seconds: 25);
+  static const _timeout = Duration(seconds: 20);
+  static const _ttlCorto = Duration(minutes: 4);
+  static const _ttlLargo = Duration(minutes: 15);
+
+  final Map<String, _EntradaCache> _cache = {};
+  final Map<String, Future<Object?>> _enCurso = {};
 
   bool get configurado => _client != null;
 
@@ -50,6 +63,29 @@ class ApiRadar {
     final c = _client;
     if (c == null) throw const BackendNoConfigurado();
     return c;
+  }
+
+  /// Borra la caché en memoria (se usa al deslizar para actualizar).
+  void limpiarCache() {
+    _cache.clear();
+  }
+
+  Future<T> _conCache<T>(String clave, Duration ttl, Future<T> Function() cargar) {
+    final hit = _cache[clave];
+    if (hit != null && hit.vigente && hit.valor is T) {
+      return Future<T>.value(hit.valor as T);
+    }
+    final activo = _enCurso[clave];
+    if (activo != null) {
+      return activo.then((v) => v as T);
+    }
+    final futuro = cargar().then((valor) {
+      if (_cache.length > 80) _cache.clear();
+      _cache[clave] = _EntradaCache(valor, DateTime.now().add(ttl));
+      return valor;
+    });
+    _enCurso[clave] = futuro;
+    return futuro.whenComplete(() => _enCurso.remove(clave));
   }
 
   Future<List<Map<String, dynamic>>> _lista(String fn, Map<String, dynamic> params) async {
@@ -68,12 +104,16 @@ class ApiRadar {
   }
 
   // ----- Catálogo -----------------------------------------------------------
-  Future<EstadoDatos> estadoDatos() async => EstadoDatos.fromJson(await _objeto('estado_datos', {}));
+  Future<EstadoDatos> estadoDatos() => _conCache(
+    'estado_datos',
+    _ttlCorto,
+    () async => EstadoDatos.fromJson(await _objeto('estado_datos', {})),
+  );
 
-  Future<List<Categoria>> categorias() async {
+  Future<List<Categoria>> categorias() => _conCache('categorias', _ttlLargo, () async {
     final res = await cliente.from('categorias').select().order('orden').timeout(_timeout);
     return leerListaMapas(res).map(Categoria.fromJson).toList();
-  }
+  });
 
   Future<List<ProductoResumen>> buscarProductos({
     String? texto,
@@ -208,28 +248,37 @@ class ApiRadar {
     String orden = 'descuento',
     int limite = 40,
     int offset = 0,
-  }) async {
-    final filas = await _lista('buscar_ofertas', {
-      'p_q': texto,
-      'p_categoria': categoriaId,
-      'p_comercio_id': comercioId,
-      'p_lat': lat,
-      'p_lng': lng,
-      'p_radio_km': radioKm,
-      'p_descuento_min': descuentoMin,
-      'p_tipo': tipo,
-      'p_solo_reales': soloReales,
-      'p_condicionales': condicionales,
-      'p_orden': orden,
-      'p_limite': limite,
-      'p_offset': offset,
+  }) {
+    final latKey = lat?.toStringAsFixed(2);
+    final lngKey = lng?.toStringAsFixed(2);
+    final clave =
+        'ofertas:$texto:$categoriaId:$comercioId:$latKey:$lngKey:$radioKm:${descuentoMin.round()}:$tipo:$soloReales:$condicionales:$orden:$limite:$offset';
+    return _conCache(clave, _ttlCorto, () async {
+      final filas = await _lista('buscar_ofertas', {
+        'p_q': texto,
+        'p_categoria': categoriaId,
+        'p_comercio_id': comercioId,
+        'p_lat': lat,
+        'p_lng': lng,
+        'p_radio_km': radioKm,
+        'p_descuento_min': descuentoMin,
+        'p_tipo': tipo,
+        'p_solo_reales': soloReales,
+        'p_condicionales': condicionales,
+        'p_orden': orden,
+        'p_limite': limite,
+        'p_offset': offset,
+      });
+      return filas.map(Oferta.fromJson).toList();
     });
-    return filas.map(Oferta.fromJson).toList();
   }
 
-  Future<DatosRadar> radar({double? lat, double? lng, int radioKm = 10}) async {
-    final j = await _objeto('radar_oportunidades', {'p_lat': lat, 'p_lng': lng, 'p_radio_km': radioKm, 'p_limite': 12});
-    return DatosRadar.fromJson(j);
+  Future<DatosRadar> radar({double? lat, double? lng, int radioKm = 10}) {
+    final clave = 'radar:${lat?.toStringAsFixed(2)}:${lng?.toStringAsFixed(2)}:$radioKm';
+    return _conCache(clave, _ttlCorto, () async {
+      final j = await _objeto('radar_oportunidades', {'p_lat': lat, 'p_lng': lng, 'p_radio_km': radioKm, 'p_limite': 12});
+      return DatosRadar.fromJson(j);
+    });
   }
 
   Future<ResultadoCanasta> compararCanasta({
@@ -251,16 +300,22 @@ class ApiRadar {
   }
 
   // ----- Tiendas online, gangas y promos del día -------------------------------
-  Future<List<Tienda>> tiendas() async {
+  Future<List<Tienda>> tiendas() => _conCache('tiendas', _ttlLargo, () async {
     final res = await cliente.from('tiendas').select().order('orden').timeout(_timeout);
     return leerListaMapas(res).map(Tienda.fromJson).where((t) => t.id.isNotEmpty).toList();
-  }
+  });
 
-  Future<GangasDelDia> gangasDelDia({int porRubro = 12}) async =>
-      GangasDelDia.fromJson(await _objeto('gangas_del_dia', {'p_por_rubro': porRubro}));
+  Future<GangasDelDia> gangasDelDia({int porRubro = 12}) => _conCache(
+    'gangas:$porRubro',
+    _ttlCorto,
+    () async => GangasDelDia.fromJson(await _objeto('gangas_del_dia', {'p_por_rubro': porRubro})),
+  );
 
-  Future<List<PromoDelDia>> promosDelDia({int limite = 30}) async =>
-      (await _lista('promos_del_dia', {'p_limite': limite})).map(PromoDelDia.fromJson).toList();
+  Future<List<PromoDelDia>> promosDelDia({int limite = 30}) => _conCache(
+    'promos:$limite',
+    _ttlCorto,
+    () async => (await _lista('promos_del_dia', {'p_limite': limite})).map(PromoDelDia.fromJson).toList(),
+  );
 
   /// Foto de Precios Claros (u otra tienda) por código de barras, para completar resultados sin foto.
   Future<Map<String, String>> fotosPorEan(List<String> eans) async {
@@ -392,6 +447,7 @@ class ServiciosExternos {
   ServiciosExternos({http.Client? cliente}) : _http = cliente ?? http.Client();
 
   final http.Client _http;
+  final Map<String, String?> _cacheFotosOff = {};
 
   /// Localidades oficiales (API Georef del Estado argentino).
   Future<List<Localidad>> buscarLocalidades(String texto) async {
@@ -403,24 +459,30 @@ class ServiciosExternos {
       'aplanar': 'true',
       'campos': 'id,nombre,centroide,provincia.nombre,departamento.nombre',
     });
-    final res = await _http.get(uri, headers: {'User-Agent': Env.userAgent}).timeout(const Duration(seconds: 15));
+    final res = await _http.get(uri, headers: {'User-Agent': Env.userAgent}).timeout(const Duration(seconds: 12));
     if (res.statusCode != 200) throw http.ClientException('Georef respondió ${res.statusCode}', uri);
     final j = jsonDecode(utf8.decode(res.bodyBytes));
     return leerListaMapas(leerMapa(j)['localidades']).map(Localidad.fromGeoref).where((l) => l.lat != 0).toList();
   }
 
   /// Foto del producto por código de barras (Open Food Facts, contenido abierto).
+  /// Cachea aciertos y fallos en memoria y prioriza la versión liviana para cargar más rápido.
   Future<String?> imagenOpenFoodFacts(String ean) async {
+    if (_cacheFotosOff.containsKey(ean)) return _cacheFotosOff[ean];
     final uri = Uri.https('world.openfoodfacts.org', '/api/v2/product/$ean.json', {
-      'fields': 'image_front_url,image_front_small_url,image_url',
+      'fields': 'image_front_small_url,image_front_url,image_url',
     });
     try {
-      final res = await _http.get(uri, headers: {'User-Agent': Env.userAgent}).timeout(const Duration(seconds: 10));
-      if (res.statusCode != 200) return null;
+      final res = await _http.get(uri, headers: {'User-Agent': Env.userAgent}).timeout(const Duration(seconds: 5));
+      if (res.statusCode != 200) {
+        _cacheFotosOff[ean] = null;
+        return null;
+      }
       final p = leerMapa(leerMapa(jsonDecode(utf8.decode(res.bodyBytes)))['product']);
-      final url = leerTexto(p['image_front_url']) ?? leerTexto(p['image_url']) ?? leerTexto(p['image_front_small_url']);
-      if (url == null || !url.startsWith('https://')) return null;
-      return url;
+      final url = leerTexto(p['image_front_small_url']) ?? leerTexto(p['image_front_url']) ?? leerTexto(p['image_url']);
+      final valida = url != null && url.startsWith('https://') ? url : null;
+      _cacheFotosOff[ean] = valida;
+      return valida;
     } catch (_) {
       return null;
     }

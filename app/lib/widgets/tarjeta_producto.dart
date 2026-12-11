@@ -49,7 +49,7 @@ class TarjetaProducto extends ConsumerWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ImagenProducto(url: p.imagenUrl, icono: icono),
+              ImagenProducto(url: p.imagenUrl, ean: p.ean, tamano: 64, icono: icono),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -59,7 +59,7 @@ class TarjetaProducto extends ConsumerWidget {
                       p.nombre,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: t.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                      style: t.titleSmall?.copyWith(fontWeight: FontWeight.w700, height: 1.2),
                     ),
                     if (p.subtitulo.isNotEmpty)
                       Padding(
@@ -80,7 +80,7 @@ class TarjetaProducto extends ConsumerWidget {
                         if ((p.nComercios ?? 0) > 0)
                           ChipInfo(texto: '${p.nComercios} comercios', icono: Icons.storefront),
                         if ((p.nPromos ?? 0) > 0)
-                          ChipInfo(texto: 'Con promo', icono: Icons.local_offer, color: RadarColors.limeDark),
+                          const ChipInfo(texto: 'Con promo', icono: Icons.local_offer, color: RadarColors.rojo),
                       ],
                     ),
                     if (donde != null && donde.isNotEmpty)
@@ -91,15 +91,23 @@ class TarjetaProducto extends ConsumerWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 10),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
                     precio == null ? 'Sin precio' : Formato.pesos(precio),
-                    style: t.titleMedium?.copyWith(fontWeight: FontWeight.w900, color: cs.primary),
+                    style: t.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w900,
+                      color: cs.primary,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
-                  if (precio != null) Text(cerca ? 'mejor cerca' : 'desde', style: t.labelSmall),
+                  if (precio != null)
+                    Text(
+                      cerca ? 'mejor cerca' : 'desde',
+                      style: t.labelSmall?.copyWith(color: cs.onSurface.withValues(alpha: 0.55)),
+                    ),
                   if (trailing != null) trailing!,
                 ],
               ),

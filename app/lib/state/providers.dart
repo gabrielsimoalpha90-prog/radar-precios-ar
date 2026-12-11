@@ -199,13 +199,13 @@ final ubicacionProvider = StateNotifierProvider<UbicacionController, EstadoUbica
 );
 
 // ---------------------------------------------------------------------------
-// Datos remotos
+// Datos remotos (mantenidos en memoria para navegación instantánea)
 // ---------------------------------------------------------------------------
 final estadoDatosProvider = FutureProvider<EstadoDatos>((ref) => ref.watch(apiProvider).estadoDatos());
 
 final categoriasProvider = FutureProvider<List<Categoria>>((ref) => ref.watch(apiProvider).categorias());
 
-final radarProvider = FutureProvider.autoDispose<DatosRadar>((ref) {
+final radarProvider = FutureProvider<DatosRadar>((ref) {
   final u = ref.watch(ubicacionProvider.select((u) => (u.lat, u.lng)));
   final radio = ref.watch(ajustesProvider.select((a) => a.radioKm));
   return ref.watch(apiProvider).radar(lat: u.$1, lng: u.$2, radioKm: radio);
@@ -421,7 +421,7 @@ final alertasProvider = StateNotifierProvider<AlertasController, List<Alerta>>(
   (ref) => AlertasController(ref.watch(almacenProvider), ref.watch(apiProvider)),
 );
 
-/// Estado actual de cada alerta (consulta el mejor precio disponible).
+/// Estado actual de cada alerta (consulta en paralelo para responder mucho más rápido).
 class EstadoAlerta {
   const EstadoAlerta({required this.alerta, this.mejor, this.cumplida = false});
   final Alerta alerta;
@@ -432,34 +432,35 @@ class EstadoAlerta {
 final estadoAlertasProvider = FutureProvider.autoDispose<List<EstadoAlerta>>((ref) async {
   final alertas = ref.watch(alertasProvider);
   final api = ref.watch(apiProvider);
-  final resultados = <EstadoAlerta>[];
-  for (final a in alertas) {
-    MejorPrecio? mejor;
-    try {
-      mejor = await api.mejorPrecio(a.producto.id, lat: a.lat, lng: a.lng, radioKm: a.radioKm);
-    } catch (_) {}
-    var cumplida = false;
-    if (mejor != null && a.activa) {
-      switch (a.tipo) {
-        case TipoAlerta.precioObjetivo:
-          cumplida = a.precioObjetivo != null && mejor.precio <= a.precioObjetivo!;
-        case TipoAlerta.baja:
-          final base = a.ultimoPrecio;
-          cumplida = base != null && mejor.precio <= base * (1 - (a.porcentaje ?? 10) / 100);
-        case TipoAlerta.minimoHistorico:
-          try {
-            final h = await api.historial(a.producto.id, dias: 90);
-            final previos = h.where((p) => p.fecha.isBefore(DateTime.now().subtract(const Duration(days: 1))));
-            if (previos.isNotEmpty) {
-              final min = previos.map((p) => p.precioMin).reduce((x, y) => x < y ? x : y);
-              cumplida = mejor.precio < min;
-            }
-          } catch (_) {}
+  if (alertas.isEmpty) return const [];
+  return Future.wait(
+    alertas.map((a) async {
+      MejorPrecio? mejor;
+      try {
+        mejor = await api.mejorPrecio(a.producto.id, lat: a.lat, lng: a.lng, radioKm: a.radioKm);
+      } catch (_) {}
+      var cumplida = false;
+      if (mejor != null && a.activa) {
+        switch (a.tipo) {
+          case TipoAlerta.precioObjetivo:
+            cumplida = a.precioObjetivo != null && mejor.precio <= a.precioObjetivo!;
+          case TipoAlerta.baja:
+            final base = a.ultimoPrecio;
+            cumplida = base != null && mejor.precio <= base * (1 - (a.porcentaje ?? 10) / 100);
+          case TipoAlerta.minimoHistorico:
+            try {
+              final h = await api.historial(a.producto.id, dias: 90);
+              final previos = h.where((p) => p.fecha.isBefore(DateTime.now().subtract(const Duration(days: 1))));
+              if (previos.isNotEmpty) {
+                final min = previos.map((p) => p.precioMin).reduce((x, y) => x < y ? x : y);
+                cumplida = mejor.precio < min;
+              }
+            } catch (_) {}
+        }
       }
-    }
-    resultados.add(EstadoAlerta(alerta: a, mejor: mejor, cumplida: cumplida));
-  }
-  return resultados;
+      return EstadoAlerta(alerta: a, mejor: mejor, cumplida: cumplida);
+    }),
+  );
 });
 
 // ---------------------------------------------------------------------------
@@ -488,9 +489,9 @@ final tiendasActivasProvider = FutureProvider<List<Tienda>>((ref) async {
   return todas.where((t) => t.consultable && (t.activa || (experimentales && t.experimental))).toList();
 });
 
-final gangasProvider = FutureProvider.autoDispose<GangasDelDia>((ref) => ref.watch(apiProvider).gangasDelDia());
+final gangasProvider = FutureProvider<GangasDelDia>((ref) => ref.watch(apiProvider).gangasDelDia());
 
-final promosDelDiaProvider = FutureProvider.autoDispose<List<PromoDelDia>>(
+final promosDelDiaProvider = FutureProvider<List<PromoDelDia>>(
   (ref) => ref.watch(apiProvider).promosDelDia(),
 );
 
@@ -525,7 +526,7 @@ class FavoritosOnlineController extends StateNotifier<List<FavoritoOnline>> {
         try {
           final o = await conector
               .consultarProducto(t, sku: f.sku, ean: f.ean, nombre: f.nombre)
-              .timeout(const Duration(seconds: 10));
+              .timeout(const Duration(seconds: 7));
           return o == null ? f : f.conPrecio(o.precio);
         } catch (_) {
           return f;

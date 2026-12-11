@@ -5,7 +5,7 @@ import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 
-/// Colores. La interfaz sigue el estilo de iOS: grises sobrios del sistema y un solo color de acento.
+/// Colores. Interfaz limpia estilo iOS con acentos nítidos para ahorro, descuentos y promos.
 /// La marca (azul marino y verde lima) queda para el logo y la pantalla de bienvenida.
 class RadarColors {
   const RadarColors._();
@@ -15,21 +15,27 @@ class RadarColors {
   static const navyDeep = Color(0xFF06142A);
   static const navySoft = Color(0xFF16325C);
   static const lime = Color(0xFFB8F02E);
-  static const limeDark = Color(0xFF8DBF12);
+  static const limeDark = Color(0xFF7FA80E);
   static const white = Color(0xFFFFFFFF);
 
-  // Interfaz (estilo iOS)
+  // Interfaz (estilo iOS refinado)
   static const acento = Color(0xFF007AFF);
   static const acentoOscuro = Color(0xFF0A84FF);
-  static const verde = Color(0xFF138A43);
-  static const rojo = Color(0xFFD92D20);
-  static const fondoClaro = Color(0xFFF2F2F7);
+  static const verde = Color(0xFF0E9F4D);
+  static const verdeOscuro = Color(0xFF34D399);
+  static const rojo = Color(0xFFE12D39);
+  static const fondoClaro = Color(0xFFF4F5F8);
   static const fondoOscuro = Color(0xFF000000);
-  static const superficieOscura = Color(0xFF1C1C1E);
-  static const superficieOscura2 = Color(0xFF2C2C2E);
+  static const superficieOscura = Color(0xFF18181B);
+  static const superficieOscura2 = Color(0xFF27272A);
   static const ahorro = verde;
   static const alerta = rojo;
-  static const advertencia = Color(0xFFE08A00);
+  static const advertencia = Color(0xFFD97706);
+
+  // Podio Top 3 gangas
+  static const oro = Color(0xFFD97706);
+  static const plata = Color(0xFF64748B);
+  static const bronce = Color(0xFFB45309);
 }
 
 class RadarTheme {
@@ -43,22 +49,22 @@ class RadarTheme {
     final scheme = ColorScheme.fromSeed(seedColor: RadarColors.acento, brightness: Brightness.light).copyWith(
       primary: RadarColors.acento,
       onPrimary: Colors.white,
-      primaryContainer: const Color(0xFFE5F0FF),
+      primaryContainer: const Color(0xFFE5F1FF),
       onPrimaryContainer: const Color(0xFF003A7A),
       secondary: RadarColors.verde,
       onSecondary: Colors.white,
-      secondaryContainer: const Color(0xFFE3F5EA),
-      onSecondaryContainer: const Color(0xFF0B4F27),
+      secondaryContainer: const Color(0xFFE2F7EC),
+      onSecondaryContainer: const Color(0xFF0A4F28),
       tertiary: RadarColors.verde,
       surface: Colors.white,
-      onSurface: const Color(0xFF111114),
+      onSurface: const Color(0xFF111318),
       surfaceContainerLowest: Colors.white,
-      surfaceContainerLow: const Color(0xFFF7F7FA),
-      surfaceContainer: const Color(0xFFF2F2F7),
-      surfaceContainerHigh: const Color(0xFFE9E9EE),
-      surfaceContainerHighest: const Color(0xFFE3E3E8),
-      outline: const Color(0xFFC6C6CC),
-      outlineVariant: const Color(0xFFE3E3E8),
+      surfaceContainerLow: const Color(0xFFF8F9FB),
+      surfaceContainer: const Color(0xFFF1F2F6),
+      surfaceContainerHigh: const Color(0xFFE7E9EF),
+      surfaceContainerHighest: const Color(0xFFDFE2EA),
+      outline: const Color(0xFFC4C8D2),
+      outlineVariant: const Color(0xFFE4E6ED),
       error: RadarColors.rojo,
     );
     return _base(scheme, RadarColors.fondoClaro);
@@ -70,20 +76,20 @@ class RadarTheme {
       onPrimary: Colors.white,
       primaryContainer: const Color(0xFF0B2C55),
       onPrimaryContainer: const Color(0xFFD6E7FF),
-      secondary: const Color(0xFF30D158),
+      secondary: RadarColors.verdeOscuro,
       onSecondary: Colors.black,
-      secondaryContainer: const Color(0xFF0F3A1F),
-      onSecondaryContainer: const Color(0xFFBDF2CF),
-      tertiary: const Color(0xFF30D158),
+      secondaryContainer: const Color(0xFF0E3722),
+      onSecondaryContainer: const Color(0xFFBBF7D0),
+      tertiary: RadarColors.verdeOscuro,
       surface: RadarColors.superficieOscura,
-      onSurface: const Color(0xFFF2F2F7),
+      onSurface: const Color(0xFFF4F4F6),
       surfaceContainerLowest: Colors.black,
-      surfaceContainerLow: const Color(0xFF151517),
+      surfaceContainerLow: const Color(0xFF121215),
       surfaceContainer: RadarColors.superficieOscura,
       surfaceContainerHigh: RadarColors.superficieOscura2,
-      surfaceContainerHighest: const Color(0xFF3A3A3C),
-      outline: const Color(0xFF545458),
-      outlineVariant: const Color(0xFF38383A),
+      surfaceContainerHighest: const Color(0xFF36363B),
+      outline: const Color(0xFF52525B),
+      outlineVariant: const Color(0xFF323237),
       error: const Color(0xFFFF6961),
     );
     return _base(scheme, RadarColors.fondoOscuro);
@@ -92,7 +98,7 @@ class RadarTheme {
   static ThemeData _base(ColorScheme scheme, Color fondo) {
     final oscuro = scheme.brightness == Brightness.dark;
     final radio = BorderRadius.circular(14);
-    final linea = oscuro ? const Color(0xFF38383A) : const Color(0xFFE3E3E8);
+    final linea = oscuro ? const Color(0xFF323237) : const Color(0xFFE4E6ED);
     final base = ThemeData(colorScheme: scheme, fontFamily: _fuente, useMaterial3: true);
     final textos = base.textTheme.copyWith(
       displaySmall: base.textTheme.displaySmall?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.8),
@@ -103,7 +109,7 @@ class RadarTheme {
       titleSmall: base.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
       bodyLarge: base.textTheme.bodyLarge?.copyWith(letterSpacing: -0.2),
       bodyMedium: base.textTheme.bodyMedium?.copyWith(letterSpacing: -0.1),
-      bodySmall: base.textTheme.bodySmall?.copyWith(color: scheme.onSurface.withValues(alpha: 0.6)),
+      bodySmall: base.textTheme.bodySmall?.copyWith(color: scheme.onSurface.withValues(alpha: 0.62)),
       labelLarge: base.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
     );
     return base.copyWith(
@@ -129,7 +135,7 @@ class RadarTheme {
         titleTextStyle: TextStyle(
           fontFamily: _fuente,
           fontSize: 17,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w700,
           color: scheme.onSurface,
           letterSpacing: -0.3,
         ),
@@ -143,7 +149,9 @@ class RadarTheme {
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
-          side: oscuro ? BorderSide(color: Colors.white.withValues(alpha: 0.06)) : BorderSide.none,
+          side: BorderSide(
+            color: oscuro ? Colors.white.withValues(alpha: 0.07) : Colors.black.withValues(alpha: 0.045),
+          ),
         ),
       ),
       listTileTheme: ListTileThemeData(iconColor: scheme.primary, titleTextStyle: textos.bodyLarge),
@@ -162,20 +170,20 @@ class RadarTheme {
       ),
       inputDecorationTheme: InputDecorationThemeData(
         filled: true,
-        fillColor: oscuro ? const Color(0xFF1C1C1E) : const Color(0xFFE9E9EE),
+        fillColor: oscuro ? const Color(0xFF1C1C20) : const Color(0xFFE9EBF0),
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         hintStyle: TextStyle(color: scheme.onSurface.withValues(alpha: 0.45)),
         border: OutlineInputBorder(borderRadius: radio, borderSide: BorderSide.none),
         enabledBorder: OutlineInputBorder(borderRadius: radio, borderSide: BorderSide.none),
         focusedBorder: OutlineInputBorder(
           borderRadius: radio,
-          borderSide: BorderSide(color: scheme.primary, width: 1.2),
+          borderSide: BorderSide(color: scheme.primary, width: 1.4),
         ),
       ),
       chipTheme: ChipThemeData(
         shape: const StadiumBorder(),
-        side: BorderSide.none,
-        backgroundColor: oscuro ? const Color(0xFF1C1C1E) : Colors.white,
+        side: BorderSide(color: oscuro ? Colors.white.withValues(alpha: 0.06) : Colors.black.withValues(alpha: 0.05)),
+        backgroundColor: oscuro ? const Color(0xFF1C1C20) : Colors.white,
         selectedColor: scheme.primary,
         checkmarkColor: Colors.white,
         labelStyle: TextStyle(fontFamily: _fuente, fontWeight: FontWeight.w600, fontSize: 13, color: scheme.onSurface),

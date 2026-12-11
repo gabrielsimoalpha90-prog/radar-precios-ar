@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart' show CupertinoSlidingSegmentedControl;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../core/formato.dart';
 import '../core/theme.dart';
 
 /// Achica levemente lo que se toca (como los botones de iOS) y da una vibración suave.
@@ -43,11 +44,11 @@ class _PresionableState extends State<Presionable> {
       onLongPress: widget.onLongPress,
       child: AnimatedScale(
         scale: _abajo ? widget.escala : 1,
-        duration: const Duration(milliseconds: 120),
+        duration: const Duration(milliseconds: 110),
         curve: Curves.easeOut,
         child: AnimatedOpacity(
-          opacity: _abajo ? 0.85 : 1,
-          duration: const Duration(milliseconds: 120),
+          opacity: _abajo ? 0.86 : 1,
+          duration: const Duration(milliseconds: 110),
           child: widget.child,
         ),
       ),
@@ -55,7 +56,7 @@ class _PresionableState extends State<Presionable> {
   }
 }
 
-/// Tarjeta redondeada con sombra suave (en modo oscuro, borde fino en lugar de sombra).
+/// Tarjeta redondeada con borde fino y sombra suave.
 class TarjetaSuave extends StatelessWidget {
   const TarjetaSuave({
     super.key,
@@ -81,12 +82,14 @@ class TarjetaSuave extends StatelessWidget {
       decoration: BoxDecoration(
         color: color ?? cs.surface,
         borderRadius: BorderRadius.circular(radio),
-        border: oscuro ? Border.all(color: Colors.white.withValues(alpha: 0.06)) : null,
+        border: Border.all(
+          color: oscuro ? Colors.white.withValues(alpha: 0.07) : Colors.black.withValues(alpha: 0.045),
+        ),
         boxShadow: oscuro
             ? null
             : [
-                BoxShadow(color: Colors.black.withValues(alpha: 0.045), blurRadius: 16, offset: const Offset(0, 3)),
-                BoxShadow(color: Colors.black.withValues(alpha: 0.025), blurRadius: 1.5, offset: const Offset(0, 0.5)),
+                BoxShadow(color: Colors.black.withValues(alpha: 0.045), blurRadius: 14, offset: const Offset(0, 4)),
+                BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 2, offset: const Offset(0, 1)),
               ],
       ),
       child: child,
@@ -120,7 +123,7 @@ class Vidrio extends StatelessWidget {
         filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: (oscuro ? const Color(0xFF1C1C1E) : const Color(0xFFF9F9FB)).withValues(alpha: oscuro ? 0.72 : 0.78),
+            color: (oscuro ? const Color(0xFF18181B) : const Color(0xFFF9FAFC)).withValues(alpha: oscuro ? 0.76 : 0.82),
             border: borde
                 ? Border(top: arriba ? BorderSide.none : linea, bottom: arriba ? linea : BorderSide.none)
                 : null,
@@ -155,7 +158,7 @@ class TituloGrande extends StatelessWidget {
                 Text(
                   texto,
                   style: TextStyle(
-                    fontSize: 32,
+                    fontSize: 30,
                     fontWeight: FontWeight.w800,
                     letterSpacing: -0.8,
                     color: cs.onSurface,
@@ -164,10 +167,10 @@ class TituloGrande extends StatelessWidget {
                 ),
                 if (subtitulo != null)
                   Padding(
-                    padding: const EdgeInsets.only(top: 2),
+                    padding: const EdgeInsets.only(top: 3),
                     child: Text(
                       subtitulo!,
-                      style: TextStyle(fontSize: 14, color: cs.onSurface.withValues(alpha: 0.55)),
+                      style: TextStyle(fontSize: 13.5, color: cs.onSurface.withValues(alpha: 0.58)),
                     ),
                   ),
               ],
@@ -196,8 +199,8 @@ class Segmentado<T extends Object> extends StatelessWidget {
       width: double.infinity,
       child: CupertinoSlidingSegmentedControl<T>(
         groupValue: valor,
-        backgroundColor: oscuro ? const Color(0xFF1C1C1E) : const Color(0xFFE3E3E8),
-        thumbColor: oscuro ? const Color(0xFF3A3A3C) : Colors.white,
+        backgroundColor: oscuro ? const Color(0xFF1C1C20) : const Color(0xFFE4E6ED),
+        thumbColor: oscuro ? const Color(0xFF36363C) : Colors.white,
         onValueChanged: (v) {
           if (v == null) return;
           HapticFeedback.selectionClick();
@@ -229,21 +232,21 @@ class Aparicion extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final demora = (indice.clamp(0, 8)) * 40;
+    final demora = (indice.clamp(0, 6)) * 28;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: Duration(milliseconds: 320 + demora),
-      curve: Interval(demora / (320 + demora), 1, curve: Curves.easeOutCubic),
+      duration: Duration(milliseconds: 240 + demora),
+      curve: Interval(demora / (240 + demora), 1, curve: Curves.easeOutCubic),
       builder: (context, v, hijo) => Opacity(
         opacity: v,
-        child: Transform.translate(offset: Offset(0, (1 - v) * 14), child: hijo),
+        child: Transform.translate(offset: Offset(0, (1 - v) * 10), child: hijo),
       ),
       child: child,
     );
   }
 }
 
-/// Píldora de color (descuentos, "Mejor precio", cuotas).
+/// Píldora de color (descuentos, "Mejor precio", cuotas, ahorro).
 class Pildora extends StatelessWidget {
   const Pildora({
     super.key,
@@ -262,11 +265,12 @@ class Pildora extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = relleno ? Colors.white : color;
+    final oscuro = Theme.of(context).brightness == Brightness.dark;
+    final fg = relleno ? Colors.white : (oscuro ? color.withValues(alpha: 0.95) : color);
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: chica ? 6 : 8, vertical: chica ? 2 : 3),
+      padding: EdgeInsets.symmetric(horizontal: chica ? 6 : 8, vertical: chica ? 2 : 3.5),
       decoration: BoxDecoration(
-        color: relleno ? color : color.withValues(alpha: 0.12),
+        color: relleno ? color : color.withValues(alpha: oscuro ? 0.20 : 0.12),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
@@ -283,6 +287,7 @@ class Pildora extends StatelessWidget {
                 fontSize: chica ? 10.5 : 11.5,
                 fontWeight: FontWeight.w700,
                 letterSpacing: -0.1,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
           ),
@@ -299,6 +304,25 @@ class BadgeDescuento extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Pildora(texto: '-$porcentaje%', color: RadarColors.rojo, chica: chica);
+}
+
+class BadgeAhorro extends StatelessWidget {
+  const BadgeAhorro(this.ahorroCentavos, {super.key, this.chica = false});
+  final int ahorroCentavos;
+  final bool chica;
+
+  @override
+  Widget build(BuildContext context) {
+    if (ahorroCentavos < 100) return const SizedBox.shrink();
+    final oscuro = Theme.of(context).brightness == Brightness.dark;
+    return Pildora(
+      texto: 'Ahorrás ${Formato.pesos(ahorroCentavos)}',
+      color: oscuro ? RadarColors.verdeOscuro : RadarColors.verde,
+      icono: Icons.savings_outlined,
+      relleno: false,
+      chica: chica,
+    );
+  }
 }
 
 class BadgeMejorPrecio extends StatelessWidget {
