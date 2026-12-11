@@ -39,6 +39,8 @@ const iconosCategoria = <String, IconData>{
   'category': Icons.category_outlined,
   'local_florist': Icons.local_florist_outlined,
   'checkroom': Icons.checkroom_outlined,
+  'toys': Icons.toys_outlined,
+  'menu_book': Icons.menu_book_outlined,
 };
 
 IconData iconoCategoria(String? nombre) => iconosCategoria[nombre] ?? Icons.shopping_bag_outlined;

@@ -107,7 +107,6 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
     } catch (_) {}
   }
 
-  @override
   /// Al volver a la app después de un rato, se piden los precios de nuevo (no hace falta tirar para actualizar).
   @override
   void didChangeAppLifecycleState(AppLifecycleState estado) {

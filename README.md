@@ -21,7 +21,8 @@ calcula en qué comercio conviene comprar todo junto.
 | [Precios Claros – Base SEPA](https://datos.produccion.gob.ar/dataset/sepa-precios) (CC BY 4.0) | Precios diarios por sucursal de ~30 cadenas | Activa, se carga todos los días |
 | [API Georef](https://apis.datos.gob.ar/georef) | Buscar localidades a mano | Activa |
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) | Mapa de sucursales | Activa |
-| [Open Food Facts](https://world.openfoodfacts.org) | Fotos de productos por código EAN | Activa (desde la app) |
+| [Open Food Facts](https://world.openfoodfacts.org) | Fotos de productos por código EAN | Activa (desde la app y en `imagenes.yml`) |
+| Catálogos públicos VTEX de Carrefour, Día, Jumbo y ChangoMás | Fotos de productos por código EAN (con la tienda como fuente) | Activa: `imagenes.yml`, todas las noches |
 | 41 tiendas online (VTEX, Magento, Shopify) | Fotos, precios, cuotas sin interés, medios de pago, promos y link directo | Activas: búsqueda desde el celular y lectura diaria (`feeds.yml`) |
 | Mercado Libre (API oficial) | Precios online | Falta registrar la aplicación (OAuth) |
 | Frávega, Novogar, Super Mami, Dafiti | Electro, súper y ropa | Rechazan consultas desde servidores: quedan como experimentales |
@@ -34,6 +35,11 @@ detecta la plataforma de una tienda y prueba su búsqueda pública antes de agre
 **Gangas del día** (`ingesta.calcular_gangas`): el descuento real se mide contra el mejor precio de las
 otras tiendas con el mismo código de barras o contra el precio anterior, y se usa la comparación más baja;
 nunca contra el "antes" que anuncia la tienda. Se recalculan después de cada carga de precios.
+
+**Categorías** (`categoria_reglas`): cada producto nuevo se clasifica con expresiones regulares sobre su
+nombre normalizado; gana la regla de menor `prioridad`. Las reglas de prioridad 90 o más (migración
+`20261211000100_categorias_mas_productos.sql`) cubren las abreviaturas de las cadenas ("Cel", "Lav", "Hg Rem")
+y solo deciden cuando ninguna regla anterior coincide. Con ellas, el 68 % de los productos tiene categoría.
 
 Nunca se inventan precios: lo que no tiene fuente queda marcado como pendiente. Cada precio muestra su
 fuente y fecha, y los de referencia de cadena (sucursales sin precio propio) se identifican como tales.
@@ -68,7 +74,8 @@ app/                      App Flutter (Android e iOS)
 ingest/sepa.py            Ingesta diaria SEPA
 supabase/migrations/      Esquema, seguridad (RLS), funciones, ingesta, semillas, bóveda, categorías
 supabase/functions/boveda Edge Function de credenciales
-.github/workflows/        sepa-ingesta (2 veces por día), android (en cada cambio de app/), ios (manual)
+.github/workflows/        sepa-ingesta (2 veces por día), android (en cada cambio de app/ en main), ios (manual),
+                          pruebas (análisis y pruebas en cada rama y pull request), imagenes (fotos, todas las noches)
 ```
 
 ## Pendientes que necesitan una decisión o una cuenta

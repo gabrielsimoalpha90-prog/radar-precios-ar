@@ -1,0 +1,66 @@
+# Revisa la app (análisis y pruebas) y los scripts de carga en cada rama que no sea main y en cada
+# pull request, antes de pasar los cambios a main (donde se compila y se publica la versión).
+name: pruebas
+
+on:
+  push:
+    branches-ignore: [main]
+    paths:
+      - 'app/**'
+      - 'ingest/**'
+      - '.github/workflows/pruebas.yml'
+  pull_request:
+    paths:
+      - 'app/**'
+      - 'ingest/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pruebas-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.2
+          cache: true
+
+      - name: Dependencias
+        working-directory: app
+        run: flutter pub get
+
+      - name: Análisis
+        working-directory: app
+        run: flutter analyze --no-fatal-infos
+
+      - name: Pruebas
+        working-directory: app
+        run: flutter test
+
+  scripts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: ingest/requirements.txt
+
+      - name: Revisar los scripts de carga
+        run: |
+          pip install -r ingest/requirements.txt
+          python -m py_compile ingest/*.py tools/*.py
+          python -c "import sys; sys.path.insert(0, 'ingest'); import imagenes, tiendas, sepa; print('scripts ok')"
