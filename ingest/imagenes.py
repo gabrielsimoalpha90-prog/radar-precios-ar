@@ -4,8 +4,9 @@
 Toma los productos con precio y sin foto (los más vendidos primero) y busca la foto por código de
 barras (EAN) en dos lugares:
 
-1. Los catálogos públicos de los supermercados con tienda VTEX (Carrefour, Día, Jumbo, ChangoMás):
-   es la misma búsqueda que hace cualquier navegador y que ya usa la lectura diaria de tiendas.
+1. Los catálogos públicos de los supermercados con tienda VTEX (Carrefour, Día, Jumbo, ChangoMás),
+   de a una tienda por vez y con pausa: es la misma búsqueda que hace cualquier navegador y que ya
+   usa la lectura diaria de tiendas.
    Ahí está la mayoría de los productos de la base SEPA. La foto queda con el nombre de la tienda
    como fuente.
 2. Open Food Facts (contenido abierto, CC BY-SA), respetando su límite de uso, si las tiendas no
@@ -19,7 +20,6 @@ import json
 import os
 import sys
 import time
-from concurrent.futures import ThreadPoolExecutor
 
 import requests
 
@@ -27,8 +27,9 @@ sys.path.insert(0, os.path.dirname(__file__))
 from sepa import USER_AGENT, conectar, log, resumen  # noqa: E402
 from tiendas import UA, ean_valido, imagen_chica  # noqa: E402
 
-LIMITE = int(os.environ.get("LIMITE_IMAGENES", "2500"))
+LIMITE = int(os.environ.get("LIMITE_IMAGENES", "5000"))  # la corrida corta antes por tiempo
 PAUSA = float(os.environ.get("PAUSA_OFF", "0.75"))  # ~80 consultas por minuto (límite de OFF: 100)
+PAUSA_TIENDA = float(os.environ.get("PAUSA_TIENDA", "0.25"))  # unas 3 consultas por segundo a cada tienda
 TIEMPO_MAX = float(os.environ.get("TIEMPO_MAX_MIN", "22")) * 60  # corta antes del límite del workflow
 
 # Supermercados con catálogo VTEX público, en orden de preferencia (el primero que tenga la foto).
@@ -87,10 +88,14 @@ def foto_en_tienda(sesion: requests.Session, dominio: str, ean: str) -> str | No
     return None
 
 
-def foto_tiendas(pool: ThreadPoolExecutor, sesion: requests.Session, ean: str) -> tuple[str, str] | None:
-    """Consulta las tiendas en paralelo y se queda con la primera de la lista que tenga foto."""
-    resultados = list(pool.map(lambda t: foto_en_tienda(sesion, t[0], ean), TIENDAS_FOTO))
-    for (_, nombre), url in zip(TIENDAS_FOTO, resultados):
+def foto_tiendas(sesion: requests.Session, ean: str) -> tuple[str, str] | None:
+    """Prueba las tiendas de a una, en orden, y corta en la primera que tenga la foto.
+
+    Carrefour tiene casi todos los productos, así que casi siempre alcanza con una consulta
+    (no se carga a las demás tiendas sin necesidad).
+    """
+    for dominio, nombre in TIENDAS_FOTO:
+        url = foto_en_tienda(sesion, dominio, ean)
         if url:
             return url, nombre
     return None
@@ -113,34 +118,32 @@ def main() -> int:
     sesion_off.headers["User-Agent"] = USER_AGENT
     sesion_tiendas = requests.Session()
     sesion_tiendas.headers.update({"User-Agent": UA, "Accept": "application/json"})
-    adaptador = requests.adapters.HTTPAdapter(pool_connections=len(TIENDAS_FOTO), pool_maxsize=len(TIENDAS_FOTO) * 2)
-    sesion_tiendas.mount("https://", adaptador)
 
     lote: list[dict] = []
     de_tiendas, de_off, guardadas, revisados = 0, 0, 0, 0
     inicio = time.time()
-    with ThreadPoolExecutor(max_workers=len(TIENDAS_FOTO)) as pool:
-        for i, (pid, ean) in enumerate(pendientes, 1):
-            if time.time() - inicio > TIEMPO_MAX:
-                log("Se alcanzó el tiempo máximo: el resto queda para la próxima corrida.")
-                break
-            item: dict = {"producto_id": pid, "imagen_url": None}
-            encontrada = foto_tiendas(pool, sesion_tiendas, ean)
-            if encontrada:
-                item["imagen_url"], item["fuente"] = encontrada
-                de_tiendas += 1
-            else:
-                url = foto(sesion_off, ean)
-                if url:
-                    item["imagen_url"] = url
-                    de_off += 1
-                time.sleep(PAUSA)  # la pausa es por Open Food Facts
-            lote.append(item)
-            revisados = i
-            if len(lote) >= 50:
-                guardadas += guardar(con, lote)
-                lote = []
-                log(f"  {i}/{len(pendientes)} revisados: {de_tiendas} fotos de tiendas, {de_off} de Open Food Facts")
+    for i, (pid, ean) in enumerate(pendientes, 1):
+        if time.time() - inicio > TIEMPO_MAX:
+            log("Se alcanzó el tiempo máximo: el resto queda para la próxima corrida.")
+            break
+        item: dict = {"producto_id": pid, "imagen_url": None}
+        encontrada = foto_tiendas(sesion_tiendas, ean)
+        time.sleep(PAUSA_TIENDA)
+        if encontrada:
+            item["imagen_url"], item["fuente"] = encontrada
+            de_tiendas += 1
+        else:
+            url = foto(sesion_off, ean)
+            if url:
+                item["imagen_url"] = url
+                de_off += 1
+            time.sleep(PAUSA)  # la pausa es por Open Food Facts
+        lote.append(item)
+        revisados = i
+        if len(lote) >= 50:
+            guardadas += guardar(con, lote)
+            lote = []
+            log(f"  {i}/{len(pendientes)} revisados: {de_tiendas} fotos de tiendas, {de_off} de Open Food Facts")
     if lote:
         guardadas += guardar(con, lote)
     con.close()
