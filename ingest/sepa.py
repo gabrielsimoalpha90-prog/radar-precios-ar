@@ -304,9 +304,27 @@ def conectar():
 # ---------------------------------------------------------------------------
 # Descarga
 # ---------------------------------------------------------------------------
+def _leer_portal() -> requests.Response:
+    """El portal del gobierno a veces no responde por un rato: se reintenta antes de rendirse."""
+    esperas = [int(x) for x in os.environ.get("ESPERAS_PORTAL", "30,90,240").split(",") if x.strip()]
+    for intento in range(len(esperas) + 1):
+        try:
+            r = requests.get(CKAN_PAQUETE, headers={"User-Agent": USER_AGENT}, timeout=(30, 90))
+            r.raise_for_status()
+            return r
+        except requests.RequestException as e:
+            if intento >= len(esperas):
+                raise SystemExit(
+                    "El portal de datos del gobierno (datos.produccion.gob.ar) no responde "
+                    f"({type(e).__name__}). Quedan los precios de la última carga; se reintenta en la próxima corrida."
+                ) from e
+            log(f"  El portal no responde ({type(e).__name__}); reintento en {esperas[intento]} s")
+            time.sleep(esperas[intento])
+    raise AssertionError("inalcanzable")
+
+
 def recurso_mas_reciente(fecha_pedida: dt.date | None) -> tuple[dt.date, str, str]:
-    r = requests.get(CKAN_PAQUETE, headers={"User-Agent": USER_AGENT}, timeout=60)
-    r.raise_for_status()
+    r = _leer_portal()
     recursos = r.json()["result"]["resources"]
     candidatos = []
     for rec in recursos:

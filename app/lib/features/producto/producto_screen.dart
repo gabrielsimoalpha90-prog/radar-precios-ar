@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/formato.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
+import '../../data/tiendas.dart';
 import '../../services/monetizacion.dart';
 import '../../state/providers.dart';
 import '../../widgets/comunes.dart';
@@ -22,6 +23,48 @@ final cercanosProvider = FutureProvider.autoDispose.family<List<PrecioSucursal>,
 final cadenasProvider = FutureProvider.autoDispose.family<List<PrecioCadena>, int>(
   (ref, id) => ref.watch(apiProvider).preciosPorCadena(id),
 );
+
+/// Precios de las tiendas online de la ficha, vueltos a leer de la página de cada tienda al abrirla.
+/// Mientras tanto (o si una tienda no responde) se muestra el precio guardado en el servidor.
+final onlineEnVivoProvider = FutureProvider.autoDispose.family<List<PrecioOnline>, int>((ref, id) async {
+  final ficha = await ref.watch(fichaProvider(id).future);
+  final guardados = ficha?.online ?? const <PrecioOnline>[];
+  if (!guardados.any((o) => o.releible)) return guardados;
+  final tiendas = await ref.watch(tiendasProvider.future);
+  return actualizarPreciosOnline(guardados, tiendas, ref.read(conectorTiendasProvider));
+});
+
+/// Relee en paralelo cada precio online de una tienda conectada. Si la tienda ya no tiene el
+/// producto o no responde a tiempo, queda el precio guardado (con su fecha).
+Future<List<PrecioOnline>> actualizarPreciosOnline(
+  List<PrecioOnline> guardados,
+  List<Tienda> tiendas,
+  ConectorTiendas conector, {
+  Duration limite = const Duration(seconds: 7),
+}) async {
+  final porId = {for (final t in tiendas) t.id: t};
+  final nuevos = await Future.wait(
+    guardados.map((o) async {
+      final t = porId[o.tiendaId];
+      if (!o.releible || t == null || !t.consultable) return o;
+      try {
+        final v = await conector
+            .consultarProducto(t, sku: o.sku!, ean: o.ean, nombre: o.titulo, url: o.url)
+            .timeout(limite);
+        if (v == null) return o;
+        return o.conPrecioDeLaPagina(
+          precio: v.precio,
+          precioOriginal: v.precioLista,
+          cuotas: v.conCuotasSinInteres ? '${v.cuotasSinInteres} cuotas sin interés' : null,
+          url: v.url,
+        );
+      } catch (_) {
+        return o;
+      }
+    }),
+  );
+  return nuevos..sort((a, b) => a.precio.compareTo(b.precio));
+}
 
 final imagenOffProvider = FutureProvider.autoDispose.family<String?, String>(
   (ref, ean) => ref.watch(externosProvider).imagenOpenFoodFacts(ean),
@@ -180,8 +223,9 @@ class _ProductoScreenState extends ConsumerState<ProductoScreen> {
             condicionales: ajustes.incluirCondicionales,
           ),
           if (f != null && f.online.isNotEmpty) ...[
-            const TituloSeccion('Tiendas online', subtitulo: 'Precios publicados por tiendas conectadas'),
-            for (final o in f.online) _FilaOnline(o: o),
+            const TituloSeccion('Tiendas online', subtitulo: 'Precio publicado hoy en la página de cada tienda'),
+            for (final o in ref.watch(onlineEnVivoProvider(widget.productoId)).valueOrNull ?? f.online)
+              _FilaOnline(o: o),
           ],
           const TituloSeccion('Historial de precios', subtitulo: 'Mínimo y mediana a nivel nacional'),
           Padding(
@@ -646,7 +690,17 @@ class _FilaOnline extends StatelessWidget {
     return ListTile(
       leading: ImagenProducto(url: o.imagenUrl, tamano: 44),
       title: Text(o.titulo, maxLines: 2, overflow: TextOverflow.ellipsis),
-      subtitle: Text([o.fuente, o.cuotas, o.envio].whereType<String>().join(' · ')),
+      subtitle: Text(
+        [
+          o.fuente,
+          o.cuotas,
+          o.envio,
+          if (o.enVivo)
+            'recién leído de la página'
+          else if (o.actualizado != null && o.releible)
+            'leído ${Formato.relativa(o.actualizado!.toLocal())} ${Formato.fechaHora(o.actualizado).split(' ').last}',
+        ].whereType<String>().join(' · '),
+      ),
       trailing: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.end,

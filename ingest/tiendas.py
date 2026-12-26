@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lee una vez por día las ofertas que publican las tiendas online y recalcula las gangas.
+"""Lee varias veces por día los precios que publican las tiendas online y recalcula las gangas.
 
 Solo usa las búsquedas públicas que cada plataforma ofrece a cualquier navegador
 (VTEX, Magento GraphQL y Shopify). Las tiendas que rechazan consultas automáticas
@@ -7,6 +7,13 @@ no se consultan desde acá. Si una tienda falla, se registra y se sigue con las 
 
 Por tienda se guardan: las de mayor descuento, las más vendidas y algunas búsquedas
 por rubro (sirven para comparar el mismo producto entre tiendas por código de barras).
+
+Seguimiento: además, cada producto que ya estaba guardado se vuelve a leer de la página de
+la tienda por su código (SKU), en tandas. Así, si la tienda cambia el precio, la app lo
+muestra en la lectura siguiente aunque el producto ya no salga en la muestra del día; si la
+tienda deja de venderlo, se saca.
+
+Prueba sin tocar la base: `python ingest/tiendas.py --prueba carrefour.com.ar[,otra.com.ar]`.
 """
 from __future__ import annotations
 
@@ -26,7 +33,11 @@ from sepa import conectar, log  # noqa: E402
 UA = ("Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) "
       "Chrome/131.0 Mobile Safari/537.36 RadarDePreciosAR/1.1")
 PAUSA = float(os.environ.get("PAUSA_TIENDA", "0.4"))
-MAX_POR_TIENDA = int(os.environ.get("MAX_POR_TIENDA", "700"))
+MAX_POR_TIENDA = int(os.environ.get("MAX_POR_TIENDA", "1000"))
+MAX_SEGUIMIENTO = int(os.environ.get("MAX_SEGUIMIENTO", "600"))  # productos ya vistos a releer por tienda
+TANDA_VTEX = 40          # SKUs por consulta (la API devuelve hasta 50 productos)
+TANDA_MAGENTO = 40
+MAX_SHOPIFY = 60         # Shopify se relee de a un producto
 TIEMPO_MAX = float(os.environ.get("TIEMPO_MAX_MIN", "9")) * 60
 
 TERMINOS = {
@@ -107,13 +118,16 @@ def teasers(of: dict) -> list[str]:
 
 
 # ----------------------------------------------------------------------------- VTEX
-def item_vtex(p: dict, dom: str) -> dict | None:
+def item_vtex(p: dict, dom: str, skus: set[str] | None = None) -> dict | None:
+    """Primer SKU con stock del producto. Con `skus`, solo esos SKUs (al releer uno guardado)."""
     link = p.get("link") or ""
     if link.startswith("/"):
         link = f"https://{dom}{link}"
     if not link.startswith("https://") and p.get("linkText"):
         link = f"https://{dom}/{p['linkText']}/p"
-    for it in (p.get("items") or [])[:3]:
+    items = p.get("items") or []
+    items = [it for it in items if str(it.get("itemId")) in skus] if skus is not None else items[:3]
+    for it in items:
         sellers = it.get("sellers") or []
         sel = next((s for s in sellers if (s.get("commertialOffer") or {}).get("AvailableQuantity", 0) > 0), None)
         if not sel:
@@ -170,13 +184,9 @@ _GQL = ('query($q:String!){products(search:$q,pageSize:20){items{name sku url_ke
         'small_image{url} price_range{minimum_price{regular_price{value} final_price{value}}}}}}')
 
 
-def magento(s: requests.Session, dom: str, q: str) -> list[dict]:
-    r = s.post(f"https://{dom}/graphql", json={"query": _GQL, "variables": {"q": q}},
-               headers={"Content-Type": "application/json"}, timeout=25)
-    if r.status_code != 200:
-        raise RuntimeError(f"HTTP {r.status_code}")
+def _items_magento(j: dict, dom: str) -> list[dict]:
     out = []
-    for it in ((((r.json() or {}).get("data") or {}).get("products") or {}).get("items") or []):
+    for it in ((((j or {}).get("data") or {}).get("products") or {}).get("items") or []):
         pr = ((it.get("price_range") or {}).get("minimum_price") or {})
         precio = centavos((pr.get("final_price") or {}).get("value"))
         lista = centavos((pr.get("regular_price") or {}).get("value"))
@@ -191,6 +201,14 @@ def magento(s: requests.Session, dom: str, q: str) -> list[dict]:
                     "precio": precio, "precio_lista": lista if lista and lista > precio else None,
                     "cuotas_sin_interes": None, "tarjetas_csi": None, "medios": None, "descuentos": None})
     return out
+
+
+def magento(s: requests.Session, dom: str, q: str) -> list[dict]:
+    r = s.post(f"https://{dom}/graphql", json={"query": _GQL, "variables": {"q": q}},
+               headers={"Content-Type": "application/json"}, timeout=25)
+    if r.status_code != 200:
+        raise RuntimeError(f"HTTP {r.status_code}")
+    return _items_magento(r.json(), dom)
 
 
 def shopify(s: requests.Session, dom: str, q: str) -> list[dict]:
@@ -213,8 +231,93 @@ def shopify(s: requests.Session, dom: str, q: str) -> list[dict]:
     return out
 
 
+# ----------------------------------------------------------------------------- seguimiento
+def _tandas(lista: list, n: int):
+    for i in range(0, len(lista), n):
+        yield lista[i:i + n]
+
+
+def releer_vtex(s: requests.Session, dom: str, skus: list[str]) -> list[dict]:
+    """Precio actual de SKUs ya conocidos (catálogo público de VTEX, varias `fq=skuId` en una consulta).
+
+    Sirve también para las tiendas VTEX con Intelligent Search: el catálogo es el mismo."""
+    pedidos = set(skus)
+    fq = "&".join(f"fq=skuId:{quote(k)}" for k in skus)
+    r = s.get(f"https://{dom}/api/catalog_system/pub/products/search?{fq}&_from=0&_to=49", timeout=20)
+    if r.status_code not in (200, 206):
+        raise RuntimeError(f"HTTP {r.status_code}")
+    out = []
+    for p in r.json() or []:
+        for it in p.get("items") or []:
+            k = str(it.get("itemId"))
+            if k in pedidos:
+                x = item_vtex(p, dom, {k})
+                if x:
+                    out.append(x)
+    return out
+
+
+_GQL_SKU = ('query($s:[String]){products(filter:{sku:{in:$s}},pageSize:50){items{name sku url_key url_suffix '
+            'small_image{url} price_range{minimum_price{regular_price{value} final_price{value}}}}}}')
+
+
+def releer_magento(s: requests.Session, dom: str, skus: list[str]) -> list[dict]:
+    r = s.post(f"https://{dom}/graphql", json={"query": _GQL_SKU, "variables": {"s": skus}},
+               headers={"Content-Type": "application/json"}, timeout=25)
+    if r.status_code != 200:
+        raise RuntimeError(f"HTTP {r.status_code}")
+    return [x for x in _items_magento(r.json(), dom) if x["sku"] in set(skus)]
+
+
+def releer_shopify(s: requests.Session, dom: str, sku: str, url: str) -> dict | None:
+    """Página del producto en formato JSON (`/products/<handle>.js`). Precios en centavos."""
+    m = re.search(r"/products/([^/?#]+)", url or "")
+    if not m:
+        return None
+    r = s.get(f"https://{dom}/products/{m.group(1)}.js", timeout=20)
+    if r.status_code == 404:
+        return None  # la tienda lo sacó
+    if r.status_code != 200:
+        raise RuntimeError(f"HTTP {r.status_code}")
+    p = r.json() or {}
+    if str(p.get("id")) != str(sku) or not p.get("available", True):
+        return None
+    precio = p.get("price") if isinstance(p.get("price"), int) else None
+    lista = p.get("compare_at_price") if isinstance(p.get("compare_at_price"), int) else None
+    if not precio or precio <= 0 or precio >= 2_000_000_000:
+        return None
+    if lista and lista > precio * 3:
+        lista = None
+    img = p.get("featured_image") or ""
+    if img.startswith("//"):
+        img = "https:" + img
+    return {"sku": str(p["id"]), "ean": None, "nombre": p.get("title") or "", "marca": p.get("vendor"),
+            "imagen_url": img if img.startswith("https://") else None,
+            "url": f"https://{dom}/products/{m.group(1)}",
+            "precio": precio, "precio_lista": lista if lista and lista > precio else None,
+            "cuotas_sin_interes": None, "tarjetas_csi": None, "medios": None, "descuentos": None}
+
+
+def pedidos_seguimiento(s: requests.Session, t: dict, conocidos: list[tuple[str, str]]) -> list[tuple[str, callable]]:
+    """Consultas para releer los productos ya guardados de la tienda (SKU y link)."""
+    dom, plat = t["dominio"], t["plataforma"]
+    skus = [k for k, _ in conocidos]
+    if plat in ("vtex", "vtex_is"):
+        return [(f"seguimiento {i + 1}", lambda b=b: releer_vtex(s, dom, b))
+                for i, b in enumerate(_tandas(skus, TANDA_VTEX))]
+    if plat == "magento":
+        return [(f"seguimiento {i + 1}", lambda b=b: releer_magento(s, dom, b))
+                for i, b in enumerate(_tandas(skus, TANDA_MAGENTO))]
+    if plat == "shopify":
+        return [(f"seguimiento {k}", lambda k=k, u=u: [x for x in [releer_shopify(s, dom, k, u)] if x])
+                for k, u in conocidos[:MAX_SHOPIFY]]
+    return []
+
+
 # ----------------------------------------------------------------------------- por tienda
-def leer_tienda(t: dict, limite_tiempo: float) -> tuple[dict, list[dict], list[str]]:
+def leer_tienda(t: dict, limite_tiempo: float, conocidos: list[tuple[str, str]] | None = None
+                ) -> tuple[dict, list[dict], list[str], int]:
+    """Muestra del día + relectura de los productos ya conocidos. Devuelve también cuántos se releyeron."""
     s = requests.Session()
     s.headers.update({"User-Agent": UA, "Accept": "application/json", "Accept-Language": "es-AR,es;q=0.9"})
     dom, plat = t["dominio"], t["plataforma"]
@@ -236,19 +339,29 @@ def leer_tienda(t: dict, limite_tiempo: float) -> tuple[dict, list[dict], list[s
 
     items: dict[str, dict] = {}
     errores: list[str] = []
-    for nombre, fn in pedidos:
-        if time.time() > limite_tiempo or len(items) >= MAX_POR_TIENDA:
-            break
-        try:
-            for x in fn():
-                if x["nombre"] and x["url"].startswith("https://"):
-                    items.setdefault(x["sku"], x)
-        except Exception as e:  # noqa: BLE001 — una búsqueda que falla no frena a las demás
-            errores.append(f"{nombre}: {type(e).__name__} {str(e)[:80]}")
-            if len(errores) >= 4 and not items:
+
+    def correr(lista: list[tuple[str, callable]], tope: int) -> None:
+        for nombre, fn in lista:
+            if time.time() > limite_tiempo or len(items) >= tope:
                 break
-        time.sleep(PAUSA)
-    return t, list(items.values())[:MAX_POR_TIENDA], errores
+            try:
+                for x in fn():
+                    if x["nombre"] and x["url"].startswith("https://"):
+                        items.setdefault(x["sku"], x)
+            except Exception as e:  # noqa: BLE001 — una búsqueda que falla no frena a las demás
+                errores.append(f"{nombre}: {type(e).__name__} {str(e)[:80]}")
+                if len(errores) >= 4 and not items:
+                    break
+            time.sleep(PAUSA)
+
+    # 1) Muestra del día, dejando lugar para el seguimiento.
+    correr(pedidos, MAX_POR_TIENDA - min(len(conocidos or []), MAX_SEGUIMIENTO) // 2)
+    # 2) Productos ya guardados que no salieron en la muestra: se releen por SKU.
+    faltan = [(k, u) for k, u in (conocidos or []) if k not in items][:MAX_SEGUIMIENTO]
+    antes = len(items)
+    if faltan and not (len(errores) >= 4 and antes == 0):
+        correr(pedidos_seguimiento(s, t, faltan), MAX_POR_TIENDA)
+    return t, list(items.values())[:MAX_POR_TIENDA], errores, len(items) - antes
 
 
 def main() -> int:
@@ -259,11 +372,17 @@ def main() -> int:
         cur.execute("select id, nombre, plataforma, dominio, rubros from ingesta.tiendas_para_ingesta()")
         tiendas = [dict(zip(("id", "nombre", "plataforma", "dominio", "rubros"), r)) for r in cur.fetchall()]
     con.commit()
-    log(f"{len(tiendas)} tiendas para leer")
+    conocidos: dict[str, list[tuple[str, str]]] = {}
+    with con.cursor() as cur:
+        cur.execute("select tienda_id, sku, url from ingesta.skus_a_seguir(%s)", (MAX_SEGUIMIENTO,))
+        for tid, sku, url in cur.fetchall():
+            conocidos.setdefault(tid, []).append((sku, url))
+    con.commit()
+    log(f"{len(tiendas)} tiendas para leer, {sum(map(len, conocidos.values()))} productos para seguir")
 
     total, fallidas = 0, []
     with ThreadPoolExecutor(max_workers=int(os.environ.get("TIENDAS_EN_PARALELO", "6"))) as ex:
-        for t, items, errores in ex.map(lambda t: leer_tienda(t, limite), tiendas):
+        for t, items, errores, releidos in ex.map(lambda t: leer_tienda(t, limite, conocidos.get(t["id"])), tiendas):
             if errores:
                 log(f"  {t['nombre']}: {len(errores)} búsquedas con error ({'; '.join(errores[:2])})")
             if not items:
@@ -275,7 +394,9 @@ def main() -> int:
                     n = cur.fetchone()[0]
                 con.commit()
                 total += n
-                log(f"  {t['nombre']}: {n} ofertas guardadas")
+                seguidos = len(conocidos.get(t["id"]) or [])
+                log(f"  {t['nombre']}: {n} precios guardados"
+                    + (f" ({releidos} releídos de {seguidos} que se seguían)" if seguidos else ""))
             except Exception as e:  # noqa: BLE001
                 con.rollback()
                 fallidas.append(t["nombre"])
@@ -296,5 +417,50 @@ def main() -> int:
     return 0 if total else 1
 
 
+def prueba(dominios: list[str]) -> int:
+    """Sin base: lee la muestra de cada tienda y vuelve a pedir esos mismos productos por SKU.
+
+    Muestra cuántos se pudieron releer y si algún precio cambió entre una lectura y otra."""
+    tiendas = [t for t in _tiendas_iniciales() if not dominios or any(d in t["dominio"] for d in dominios)]
+    pudo = 0
+    for t in tiendas:
+        _, muestra, errores, _ = leer_tienda({**t, "rubros": t["rubros"][:1]}, time.time() + 60)
+        conocidos = [(x["sku"], x["url"]) for x in muestra[:80]]
+        s = requests.Session()
+        s.headers.update({"User-Agent": UA, "Accept": "application/json", "Accept-Language": "es-AR,es;q=0.9"})
+        releidos: dict[str, dict] = {}
+        fallas = []
+        for nombre, fn in pedidos_seguimiento(s, t, conocidos):
+            try:
+                for x in fn():
+                    releidos.setdefault(x["sku"], x)
+            except Exception as e:  # noqa: BLE001
+                fallas.append(f"{nombre}: {e}")
+            time.sleep(PAUSA)
+        antes = {x["sku"]: x["precio"] for x in muestra}
+        cambios = [k for k, x in releidos.items() if k in antes and antes[k] != x["precio"]]
+        log(f"{t['dominio']} ({t['plataforma']}): muestra {len(muestra)}, releídos {len(releidos)} de "
+            f"{len(conocidos)}, precios distintos {len(cambios)}"
+            + (f" — errores: {'; '.join((errores + fallas)[:2])}" if errores or fallas else ""))
+        pudo += bool(releidos)
+    log(f"Relectura por SKU funcionó en {pudo} de {len(tiendas)} tiendas.")
+    return 0 if pudo else 1
+
+
+def _tiendas_iniciales() -> list[dict]:
+    """Tiendas de las semillas de la base (para probar sin conectarse)."""
+    carpeta = os.path.join(os.path.dirname(__file__), "..", "supabase", "migrations")
+    out: dict[str, dict] = {}
+    for archivo in sorted(os.listdir(carpeta)):
+        sql = open(os.path.join(carpeta, archivo), encoding="utf-8").read()
+        for m in re.finditer(r"\('([a-z0-9_]+)',\s*'([^']+)',\s*'\{([a-z,]*)\}',\s*'(vtex|vtex_is|magento|shopify)',"
+                             r"\s*'([^']+)'", sql):
+            out[m.group(1)] = {"id": m.group(1), "nombre": m.group(2), "rubros": m.group(3).split(",") or ["otros"],
+                               "plataforma": m.group(4), "dominio": m.group(5)}
+    return list(out.values())
+
+
 if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "--prueba":
+        raise SystemExit(prueba([d for d in (sys.argv[2] if len(sys.argv) > 2 else "").split(",") if d]))
     raise SystemExit(main())

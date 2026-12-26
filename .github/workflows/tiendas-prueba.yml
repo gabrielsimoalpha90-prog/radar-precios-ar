@@ -15,6 +15,10 @@ on:
         description: 'Mostrar pistas de API en la portada'
         type: boolean
         default: false
+      seguimiento:
+        description: 'Probar también la relectura de precios por SKU (sin tocar la base)'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -23,9 +27,16 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
-      - run: pip install requests
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: pip install -r ingest/requirements.txt
       - env:
           BUSQUEDA: ${{ inputs.busqueda }}
           TIENDAS: ${{ inputs.tiendas }}
           PISTAS: ${{ inputs.pistas && '1' || '' }}
         run: python tools/probar_tiendas.py "$BUSQUEDA"
+      - if: ${{ inputs.seguimiento }}
+        env:
+          TIENDAS: ${{ inputs.tiendas }}
+        run: python ingest/tiendas.py --prueba "$TIENDAS"

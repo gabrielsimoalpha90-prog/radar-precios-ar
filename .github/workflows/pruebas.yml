@@ -64,3 +64,4 @@ jobs:
           pip install -r ingest/requirements.txt
           python -m py_compile ingest/*.py tools/*.py
           python -c "import sys; sys.path.insert(0, 'ingest'); import imagenes, tiendas, sepa; print('scripts ok')"
+          python -m unittest discover -s ingest -p 'test_*.py' -v

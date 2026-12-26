@@ -23,7 +23,7 @@ calcula en qué comercio conviene comprar todo junto.
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) | Mapa de sucursales | Activa |
 | [Open Food Facts](https://world.openfoodfacts.org) | Fotos de productos por código EAN | Activa (desde la app y en `imagenes.yml`) |
 | Catálogos públicos VTEX de Carrefour, Día, Jumbo y ChangoMás | Fotos de productos por código EAN (con la tienda como fuente) | Activa: `imagenes.yml`, todas las noches |
-| 41 tiendas online (VTEX, Magento, Shopify) | Fotos, precios, cuotas sin interés, medios de pago, promos y link directo | Activas: búsqueda desde el celular y lectura diaria (`feeds.yml`) |
+| 41 tiendas online (VTEX, Magento, Shopify) | Fotos, precios, cuotas sin interés, medios de pago, promos y link directo | Activas: búsqueda desde el celular, lectura 3 veces por día (`feeds.yml`) y precio en vivo en la ficha |
 | Mercado Libre (API oficial) | Precios online | Falta registrar la aplicación (OAuth) |
 | Frávega, Novogar, Super Mami, Dafiti | Electro, súper y ropa | Rechazan consultas desde servidores: quedan como experimentales |
 | Megatone, Musimundo, Coto Digital, La Anónima online, Parfumerie | — | Sin búsqueda pública estable para otras apps |
@@ -31,6 +31,16 @@ calcula en qué comercio conviene comprar todo junto.
 Las tiendas están en la tabla `tiendas` (rubro, plataforma, dominio): sumar una tienda VTEX, Magento o
 Shopify es agregar una fila, sin actualizar la app. `tools/probar_tiendas.py` (workflow `tiendas-prueba`)
 detecta la plataforma de una tienda y prueba su búsqueda pública antes de agregarla.
+
+**Precios que siguen a la página de la tienda** (`ingest/tiendas.py`, migración
+`20261226000100_seguir_precios_tiendas.sql`): en cada lectura, además de la muestra del día (más descuento,
+más vendidos y búsquedas por rubro), se vuelve a pedir por SKU cada producto que ya estaba guardado
+(hasta 600 por tienda, primero los que están en el catálogo de Precios Claros). Si la tienda cambió el precio
+en su página, se actualiza; si dejó de venderlo, se saca. La ficha de un producto muestra el precio de cada
+tienda online con ese código de barras y, al abrirla, lo vuelve a leer en vivo de la página de la tienda
+("recién leído de la página"); si la tienda no responde, queda el guardado con su fecha y hora.
+Prueba sin tocar la base: `python ingest/tiendas.py --prueba www.carrefour.com.ar` (o el workflow
+`tiendas-prueba` con *seguimiento*).
 
 **Gangas del día** (`ingesta.calcular_gangas`): el descuento real se mide contra el mejor precio de las
 otras tiendas con el mismo código de barras o contra el precio anterior, y se usa la comparación más baja;

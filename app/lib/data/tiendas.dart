@@ -543,8 +543,10 @@ List<String> _teasers(Map<String, dynamic> of) {
   return out.take(4).toList();
 }
 
-/// Lee un producto de VTEX (catálogo o Intelligent Search). Toma el primer SKU con stock.
-OfertaTienda? ofertaVtex(Tienda t, Map<String, dynamic> p) {
+/// Lee un producto de VTEX (catálogo o Intelligent Search). Toma el primer SKU con stock o,
+/// con [sku], solo ese SKU (al volver a consultar un producto guardado: otro talle o color
+/// del mismo producto puede tener otro precio).
+OfertaTienda? ofertaVtex(Tienda t, Map<String, dynamic> p, {String? sku}) {
   var link = leerTexto(p['link']) ?? '';
   if (link.startsWith('/')) link = 'https://${t.dominio}$link';
   if (!link.startsWith('https://')) {
@@ -552,7 +554,9 @@ OfertaTienda? ofertaVtex(Tienda t, Map<String, dynamic> p) {
     if (lt == null) return null;
     link = 'https://${t.dominio}/$lt/p';
   }
-  for (final it in leerListaMapas(p['items']).take(3)) {
+  final todos = leerListaMapas(p['items']);
+  final items = sku == null ? todos.take(3) : todos.where((it) => leerTexto(it['itemId']) == sku);
+  for (final it in items) {
     final sellers = leerListaMapas(it['sellers']);
     Map<String, dynamic>? of;
     for (final s in sellers) {
@@ -640,6 +644,25 @@ OfertaTienda? ofertaShopify(Tienda t, Map<String, dynamic> p) {
     marca: leerTexto(p['vendor']),
     imagenUrl: img != null && img.startsWith('https://') ? img : null,
     precioLista: lista != null && lista > precio ? lista : null,
+  );
+}
+
+/// Página de un producto de Shopify en JSON (`/products/<handle>.js`): los precios ya vienen en centavos.
+OfertaTienda? ofertaShopifyProducto(Tienda t, Map<String, dynamic> p, String handle) {
+  final precio = leerInt(p['price']);
+  final lista = leerInt(p['compare_at_price']);
+  if (precio == null || precio <= 0 || p['available'] == false) return null;
+  var img = leerTexto(p['featured_image']);
+  if (img != null && img.startsWith('//')) img = 'https:$img';
+  return OfertaTienda(
+    tienda: t,
+    sku: leerTexto(p['id']) ?? handle,
+    nombre: (leerTexto(p['title']) ?? '').trim(),
+    url: 'https://${t.dominio}/products/$handle',
+    precio: precio,
+    marca: leerTexto(p['vendor']),
+    imagenUrl: img != null && img.startsWith('https://') ? img : null,
+    precioLista: lista != null && lista > precio && lista <= precio * 3 ? lista : null,
   );
 }
 
@@ -761,20 +784,17 @@ class ConectorTiendas {
     return const [];
   }
 
-  /// Precio de hoy de un producto guardado (para avisar si bajó).
-  Future<OfertaTienda?> consultarProducto(Tienda t, {required String sku, String? ean, required String nombre}) async {
-    if (t.plataforma == 'vtex') {
-      final j = await _json(
-        Uri.parse(
-          'https://${t.dominio}/api/catalog_system/pub/products/search'
-          '?fq=skuId:${Uri.encodeQueryComponent(sku)}',
-        ),
-      );
-      for (final p in (j is List ? j : const []).whereType<Map>()) {
-        final o = ofertaVtex(t, Map<String, dynamic>.from(p));
-        if (o != null) return o;
-      }
-    }
+  /// Precio de hoy de un producto ya visto, leído de la página de la tienda por su código (SKU).
+  /// Si la tienda no permite consultarlo directo, lo busca por código de barras o nombre.
+  Future<OfertaTienda?> consultarProducto(
+    Tienda t, {
+    required String sku,
+    String? ean,
+    required String nombre,
+    String? url,
+  }) async {
+    final directo = await _consultarDirecto(t, sku: sku, url: url);
+    if (directo != null) return directo;
     final candidatos = await buscar(t, ean ?? nombre, limite: 20);
     for (final o in candidatos) {
       if (o.sku == sku) return o;
@@ -783,6 +803,51 @@ class ConectorTiendas {
       for (final o in candidatos) {
         if (o.ean == ean) return o;
       }
+    }
+    return null;
+  }
+
+  Future<OfertaTienda?> _consultarDirecto(Tienda t, {required String sku, String? url}) async {
+    try {
+      switch (t.plataforma) {
+        case 'vtex':
+        case 'vtex_is':
+          // El catálogo público de VTEX es el mismo con o sin Intelligent Search.
+          final j = await _json(
+            Uri.parse(
+              'https://${t.dominio}/api/catalog_system/pub/products/search'
+              '?fq=skuId:${Uri.encodeQueryComponent(sku)}',
+            ),
+          );
+          for (final p in (j is List ? j : const []).whereType<Map>()) {
+            final o = ofertaVtex(t, Map<String, dynamic>.from(p), sku: sku);
+            if (o != null) return o;
+          }
+        case 'magento':
+          const gql =
+              r'query($s:String){products(filter:{sku:{eq:$s}},pageSize:1){items{name sku url_key url_suffix '
+              r'small_image{url} price_range{minimum_price{regular_price{value} final_price{value}}}}}}';
+          final j = await _json(
+            Uri.parse('https://${t.dominio}/graphql'),
+            body: jsonEncode({
+              'query': gql,
+              'variables': {'s': sku},
+            }),
+          );
+          final items = leerListaMapas(leerMapa(leerMapa(leerMapa(j)['data'])['products'])['items']);
+          for (final it in items) {
+            final o = ofertaMagento(t, it);
+            if (o != null && o.sku == sku) return o;
+          }
+        case 'shopify':
+          final handle = RegExp(r'/products/([^/?#]+)').firstMatch(url ?? '')?.group(1);
+          if (handle == null) return null;
+          final j = leerMapa(await _json(Uri.parse('https://${t.dominio}/products/$handle.js')));
+          if (leerTexto(j['id']) != sku) return null;
+          return ofertaShopifyProducto(t, j, handle);
+      }
+    } catch (_) {
+      // La consulta directa falló o la tienda no la permite: se intenta por búsqueda.
     }
     return null;
   }

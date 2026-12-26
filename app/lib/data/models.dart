@@ -268,6 +268,10 @@ class PrecioOnline {
     this.envio,
     this.disponibilidad,
     this.actualizado,
+    this.tiendaId,
+    this.sku,
+    this.ean,
+    this.enVivo = false,
   });
 
   factory PrecioOnline.fromJson(Map<String, dynamic> j) => PrecioOnline(
@@ -281,6 +285,9 @@ class PrecioOnline {
     envio: leerTexto(j['envio']),
     disponibilidad: leerTexto(j['disponibilidad']),
     actualizado: leerFecha(j['actualizado']),
+    tiendaId: leerTexto(j['tienda_id']),
+    sku: leerTexto(j['sku']),
+    ean: leerTexto(j['ean']),
   );
 
   final String titulo;
@@ -293,6 +300,36 @@ class PrecioOnline {
   final String? envio;
   final String? disponibilidad;
   final DateTime? actualizado;
+
+  /// Tienda online conectada (tabla `tiendas`) y su código del producto: permiten volver a leer
+  /// el precio en la página de la tienda.
+  final String? tiendaId;
+  final String? sku;
+  final String? ean;
+
+  /// true si el precio se acaba de leer de la página de la tienda (no es el guardado en el servidor).
+  final bool enVivo;
+
+  bool get releible => tiendaId != null && sku != null;
+
+  /// El mismo producto con el precio que la tienda publica ahora.
+  PrecioOnline conPrecioDeLaPagina({required int precio, int? precioOriginal, String? cuotas, String? url}) =>
+      PrecioOnline(
+        titulo: titulo,
+        precio: precio,
+        fuente: fuente,
+        precioOriginal: precioOriginal,
+        url: url ?? this.url,
+        imagenUrl: imagenUrl,
+        cuotas: cuotas,
+        envio: envio,
+        disponibilidad: disponibilidad,
+        actualizado: DateTime.now(),
+        tiendaId: tiendaId,
+        sku: sku,
+        ean: ean,
+        enVivo: true,
+      );
 }
 
 /// Precio de un producto en una sucursal cercana (o referencia de su cadena).

@@ -8,6 +8,7 @@ import 'package:http/testing.dart';
 import 'package:radar_precios_ar/data/gangas.dart';
 import 'package:radar_precios_ar/data/models.dart';
 import 'package:radar_precios_ar/data/tiendas.dart';
+import 'package:radar_precios_ar/features/producto/producto_screen.dart';
 
 const _a = Tienda(id: 'a', nombre: 'Tienda A', rubros: [Rubro.supermercado], plataforma: 'vtex', dominio: 'www.tienda-a.com.ar');
 const _b = Tienda(id: 'b', nombre: 'Tienda B', rubros: [Rubro.supermercado], plataforma: 'vtex', dominio: 'www.tienda-b.com.ar');
@@ -149,5 +150,118 @@ void main() {
     expect(coope.textoBase, 'vs. su precio anterior');
     expect(coope.conPromoBancaria, isTrue);
     expect(coope.enlace.toString(), 'https://www.californiasa.com.ar');
+  });
+
+  group('precio de la página de la tienda', () {
+    Map<String, dynamic> productoVtex(List<(String, double)> skus) => {
+      'productId': '1',
+      'productName': 'Zapatilla',
+      'link': 'https://www.tienda-a.com.ar/zapatilla/p',
+      'items': [
+        for (final (sku, precio) in skus)
+          {
+            'itemId': sku,
+            'images': const [],
+            'sellers': [
+              {
+                'commertialOffer': {'Price': precio, 'ListPrice': precio, 'AvailableQuantity': 3, 'Installments': const []},
+              },
+            ],
+          },
+      ],
+    };
+
+    test('VTEX: toma el SKU guardado, no otro talle del mismo producto', () async {
+      final pedidos = <Uri>[];
+      final cliente = MockClient((req) async {
+        pedidos.add(req.url);
+        return http.Response(jsonEncode([productoVtex([('40', 1000), ('41', 1500)])]), 200);
+      });
+      final o = await ConectorTiendas(cliente: cliente).consultarProducto(_a, sku: '41', nombre: 'Zapatilla');
+      expect(o!.precio, 150000);
+      expect(o.sku, '41');
+      expect(pedidos.single.query, contains('fq=skuId:41'));
+    });
+
+    test('VTEX con Intelligent Search usa el mismo catálogo', () async {
+      const intelligent = Tienda(id: 'i', nombre: 'IS', rubros: [Rubro.ropa], plataforma: 'vtex_is', dominio: 'www.is.com.ar');
+      final cliente = MockClient((req) async {
+        expect(req.url.path, '/api/catalog_system/pub/products/search');
+        return http.Response(jsonEncode([productoVtex([('7', 99.5)])]), 200);
+      });
+      final o = await ConectorTiendas(cliente: cliente).consultarProducto(intelligent, sku: '7', nombre: 'x');
+      expect(o!.precio, 9950);
+    });
+
+    test('Shopify: página del producto en JSON (precio ya en centavos)', () async {
+      const sh = Tienda(id: 's', nombre: 'Shop', rubros: [Rubro.perfumes], plataforma: 'shopify', dominio: 'shop.com.ar');
+      final cliente = MockClient((req) async {
+        expect(req.url.toString(), 'https://shop.com.ar/products/perfume-x.js');
+        return http.Response(
+          jsonEncode({'id': 99, 'title': 'Perfume X', 'price': 4599900, 'compare_at_price': 5000000, 'available': true}),
+          200,
+        );
+      });
+      final o = await ConectorTiendas(cliente: cliente).consultarProducto(
+        sh,
+        sku: '99',
+        nombre: 'Perfume X',
+        url: 'https://shop.com.ar/products/perfume-x',
+      );
+      expect(o!.precio, 4599900);
+      expect(o.precioLista, 5000000);
+    });
+
+    test('Magento: consulta por SKU', () async {
+      const mg = Tienda(id: 'm', nombre: 'Mag', rubros: [Rubro.hogar], plataforma: 'magento', dominio: 'mag.com.ar');
+      final cliente = MockClient((req) async {
+        final body = jsonDecode(req.body) as Map;
+        expect((body['variables'] as Map)['s'], 'H1');
+        return http.Response(
+          jsonEncode({
+            'data': {
+              'products': {
+                'items': [
+                  {
+                    'name': 'Heladera',
+                    'sku': 'H1',
+                    'url_key': 'heladera',
+                    'url_suffix': '.html',
+                    'small_image': {},
+                    'price_range': {
+                      'minimum_price': {
+                        'final_price': {'value': 900000},
+                        'regular_price': {'value': 1000000},
+                      },
+                    },
+                  },
+                ],
+              },
+            },
+          }),
+          200,
+        );
+      });
+      final o = await ConectorTiendas(cliente: cliente).consultarProducto(mg, sku: 'H1', nombre: 'Heladera');
+      expect(o!.precio, 90000000);
+    });
+
+    test('la ficha muestra el precio nuevo de la página y deja el guardado si la tienda no responde', () async {
+      final cliente = MockClient((req) async {
+        if (req.url.host == 'www.tienda-b.com.ar') return http.Response('bloqueado', 403);
+        return http.Response(jsonEncode([productoVtex([('41', 1200)])]), 200);
+      });
+      final guardados = [
+        PrecioOnline.fromJson({'titulo': 'Z', 'precio': 150000, 'fuente': 'Tienda A', 'tienda_id': 'a', 'sku': '41'}),
+        PrecioOnline.fromJson({'titulo': 'Z', 'precio': 130000, 'fuente': 'Tienda B', 'tienda_id': 'b', 'sku': '9'}),
+        PrecioOnline.fromJson({'titulo': 'Z', 'precio': 140000, 'fuente': 'Mercado Libre'}),
+      ];
+      final r = await actualizarPreciosOnline(guardados, [_a, _b], ConectorTiendas(cliente: cliente));
+      expect(r.map((o) => (o.fuente, o.precio, o.enVivo)).toList(), [
+        ('Tienda A', 120000, true),
+        ('Tienda B', 130000, false),
+        ('Mercado Libre', 140000, false),
+      ]);
+    });
   });
 }

@@ -525,7 +525,7 @@ class FavoritosOnlineController extends StateNotifier<List<FavoritoOnline>> {
         if (t == null || !t.consultable) return f;
         try {
           final o = await conector
-              .consultarProducto(t, sku: f.sku, ean: f.ean, nombre: f.nombre)
+              .consultarProducto(t, sku: f.sku, ean: f.ean, nombre: f.nombre, url: f.url)
               .timeout(const Duration(seconds: 7));
           return o == null ? f : f.conPrecio(o.precio);
         } catch (_) {
