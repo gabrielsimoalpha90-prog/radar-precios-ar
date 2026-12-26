@@ -1,5 +1,5 @@
 {
-  "cuadros": 1984,
+  "cuadros": 2088,
   "fps": 30,
   "escenas": [
     {
@@ -29,8 +29,8 @@
     },
     {
       "id": "fin",
-      "cuadro": 1939,
-      "segundo": 64.63333333333334
+      "cuadro": 2043,
+      "segundo": 68.1
     }
   ]
 }

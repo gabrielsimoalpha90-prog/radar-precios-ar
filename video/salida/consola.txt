@@ -46,8 +46,8 @@ Try `flutter pub outdated` for more information.
 
 ::group::✅ Passing tests
 ✅ recorrido en video
-RECORRIDO [0.00s] red: fotos en memoria 0, vivas 9, pendientes 9, ImagenProducto 0
-RECORRIDO [0.27s] red: fotos en memoria 12, vivas 13, pendientes 1, ImagenProducto 3
+RECORRIDO [0.00s] red: fotos en memoria 0, vivas 13, pendientes 13, ImagenProducto 3
+RECORRIDO [0.27s] red: fotos en memoria 13, vivas 13, pendientes 0, ImagenProducto 3
 RECORRIDO [0.27s] ESCENA inicio
 RECORRIDO [5.43s] red: fotos en memoria 13, vivas 13, pendientes 0, ImagenProducto 13
 RECORRIDO [9.43s] red: fotos en memoria 13, vivas 13, pendientes 0, ImagenProducto 10
@@ -65,11 +65,14 @@ RECORRIDO [40.33s] red: fotos en memoria 36, vivas 19, pendientes 0, ImagenProdu
 RECORRIDO [42.73s] ESCENA ficha
 ERROR>>> A RenderFlex overflowed by 99 pixels on the bottom.
 RECORRIDO [43.47s] red: fotos en memoria 36, vivas 18, pendientes 0, ImagenProducto 4
-RECORRIDO [45.07s] red: fotos en memoria 37, vivas 19, pendientes 0, ImagenProducto 5
-RECORRIDO [51.03s] red: fotos en memoria 37, vivas 1, pendientes 0, ImagenProducto 0
-RECORRIDO [56.40s] red: fotos en memoria 42, vivas 5, pendientes 0, ImagenProducto 6
-RECORRIDO [61.80s] red: fotos en memoria 42, vivas 5, pendientes 0, ImagenProducto 5
-RECORRIDO [64.63s] ESCENA fin
+RECORRIDO [45.33s] red: fotos en memoria 36, vivas 20, pendientes 0, ImagenProducto 4
+RECORRIDO [47.07s] red: fotos en memoria 38, vivas 22, pendientes 0, ImagenProducto 6
+RECORRIDO [47.27s] yerba elegida a la vista: true
+RECORRIDO [48.53s] red: fotos en memoria 39, vivas 23, pendientes 0, ImagenProducto 7
+RECORRIDO [54.50s] red: fotos en memoria 39, vivas 1, pendientes 0, ImagenProducto 0
+RECORRIDO [59.87s] red: fotos en memoria 45, vivas 6, pendientes 0, ImagenProducto 6
+RECORRIDO [65.27s] red: fotos en memoria 45, vivas 6, pendientes 0, ImagenProducto 6
+RECORRIDO [68.10s] ESCENA fin
 ::endgroup::
 
 🎉 1 test passed.
