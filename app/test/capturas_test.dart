@@ -50,6 +50,23 @@ void main() {
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     HttpOverrides.global = null; // fotos reales desde internet
+    // Los datos de prueba son de antes de que se cargaran las fotos: se completan con fotos reales
+    // de Carrefour para ver cómo quedan las pantallas.
+    const fotos = [
+      'https://carrefourar.vteximg.com.br/arquivos/ids/914046-500-500/7790070509062_01.jpg',
+      'https://carrefourar.vteximg.com.br/arquivos/ids/943408-500-500/7793750009838_02.jpg',
+      'https://carrefourar.vteximg.com.br/arquivos/ids/878858-500-500/7791720049761_02.jpg',
+    ];
+    var n = 0;
+    void conFoto(Object? o) {
+      if (o is Map) {
+        if (o.containsKey('imagen_url') && o['imagen_url'] == null) o['imagen_url'] = fotos[n++ % fotos.length];
+        o.values.forEach(conFoto);
+      } else if (o is List) {
+        o.forEach(conFoto);
+      }
+    }
+    conFoto(flujo.datos);
     final app = await flujo.appDePrueba();
     await tester.pumpWidget(RepaintBoundary(key: const ValueKey('captura'), child: app));
     await flujo.esperar(tester, 900);
