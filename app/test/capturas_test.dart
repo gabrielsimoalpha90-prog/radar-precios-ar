@@ -83,5 +83,9 @@ void main() {
     await flujo.esperar(tester, 900);
     await _fotos(tester);
     await _guardar(tester, '5-ficha-producto');
+
+    // Cierra la app y deja vencer los temporizadores pendientes (fotos y animaciones).
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 30));
   }, skip: carpeta == null);
 }
