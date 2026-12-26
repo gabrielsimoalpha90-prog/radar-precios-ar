@@ -1,0 +1,57 @@
+# Rama temporal: graba un recorrido en video de la app con datos y fotos reales.
+# Se corre solo en la rama video-recorrido y deja el resultado en video/salida de la misma rama.
+name: video-recorrido
+
+on:
+  push:
+    branches: [video-recorrido]
+    paths:
+      - 'video/recorrido_test.dart'
+      - '.github/workflows/video-recorrido.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: video-recorrido
+  cancel-in-progress: true
+
+jobs:
+  grabar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVzdGN2cG1ycWluZ3ptdXp0YmZxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY1MTQ3MTQsImV4cCI6MjExMjA5MDcxNH0.OLD4i98OgBylPSoPh-YOxMjI_4zTNSb9w-ztAy6cQgU
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.2
+          cache: true
+
+      - name: ffmpeg
+        run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+
+      - name: Grabar el recorrido
+        working-directory: app
+        run: |
+          flutter pub get
+          # En las pruebas no hay letra del sistema: la tarjeta azul de la ficha usa la de la app.
+          sed -i "s/style: const TextStyle(color: Colors.white),/style: const TextStyle(color: Colors.white, fontFamily: 'Inter'),/" lib/features/producto/producto_screen.dart
+          mkdir -p video_recorrido
+          cp ../video/recorrido_test.dart video_recorrido/
+          rm -rf ../video/salida && mkdir -p ../video/salida
+          SALIDA="$PWD/../video/salida" flutter test video_recorrido/recorrido_test.dart \
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" 2>&1 | tee ../video/salida/consola.txt
+
+      - name: Guardar el resultado en la rama
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f video/salida
+          git commit -m "Recorrido grabado ($(date -u +%H:%M))" || exit 0
+          git push origin HEAD:video-recorrido
