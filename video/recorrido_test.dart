@@ -162,7 +162,8 @@ class _Grabador {
       await tester.pump(Duration.zero);
       final pasados = DateTime.now().difference(inicio).inMilliseconds / 1000;
       final cargando = find.byType(CargandoLista).evaluate().isNotEmpty ||
-          find.byType(CircularProgressIndicator).evaluate().isNotEmpty;
+          find.byType(CircularProgressIndicator).evaluate().isNotEmpty ||
+          find.textContaining('Respondieron').evaluate().isNotEmpty;
       if (pasados >= segundos || (!cargando && pasados >= minimo)) break;
     }
     // Las fotos que se pidieron recién, un poco más.
@@ -284,6 +285,11 @@ Finder _pestana(String nombre) =>
 
 /// Primera tarjeta de producto (lista o grilla) que tenga foto.
 Finder _tarjetaConFoto() {
+  final elegida = find.byWidgetPredicate(
+    (w) =>
+        (w is TarjetaProductoGrilla && w.producto.id == 42244) || (w is TarjetaProducto && w.producto.id == 42244),
+  );
+  if (elegida.evaluate().isNotEmpty) return elegida;
   final conFoto = find.byWidgetPredicate(
     (w) =>
         (w is TarjetaProductoGrilla && w.producto.imagenUrl != null) ||
@@ -386,7 +392,7 @@ Future<void> _recorrido(WidgetTester tester, _Grabador rec) async {
     // 4. Tiendas online
     rec.escena('online');
     await rec.tocar(find.text('Tiendas online'), despues: 10);
-    await rec.esperarRed(segundos: 20, minimo: 6);
+    await rec.esperarRed(segundos: 30, minimo: 8);
     await rec.cuadrosVivos(24);
     await rec.guardarFoto('5-yerba-online');
     await rec.quieto(2.5);
@@ -400,23 +406,47 @@ Future<void> _recorrido(WidgetTester tester, _Grabador rec) async {
     await rec.tocar(find.text('Cerca (góndola)'), despues: 10);
     await rec.esperarRed(segundos: 8, minimo: 2);
     await rec.cuadrosVivos(10);
-    await tester.ensureVisible(_tarjetaConFoto().first);
-    await rec.cuadrosVivos(6);
+    // Bajar con el dedo hasta que se vea la yerba elegida.
+    for (var i = 0; i < 4; i++) {
+      final f = _tarjetaConFoto().first;
+      final r = tester.getRect(f);
+      if (r.top > 120 && r.bottom < 640) break;
+      await rec.arrastrar(medio + const Offset(0, 180), Offset(0, -(r.center.dy - 360).clamp(120.0, 380.0)), n: 30);
+      await rec.esperarRed(segundos: 3, minimo: 1);
+      await rec.cuadrosVivos(6);
+    }
+    await rec.quieto(0.8);
     await rec.tocar(_tarjetaConFoto(), despues: 2);
-    await rec.esperarRed(segundos: 16, minimo: 5);
+    await rec.esperarRed(segundos: 20, minimo: 8);
     await rec.cuadrosVivos(24);
     await rec.guardarFoto('6-ficha');
     await rec.quieto(3);
-    final lista = find.byType(ListView).last;
-    for (var i = 0; i < 3; i++) {
-      await rec.arrastrar(medio + const Offset(0, 220), const Offset(0, -420), n: 45);
-      await rec.esperarRed(segundos: 3, minimo: 1);
-      await rec.cuadrosVivos(10);
-      await rec.guardarFoto('7-ficha-$i');
-      await rec.quieto(2);
-      if (find.text('Historial de precios').evaluate().isNotEmpty) break;
+    // Mejor precio y comercios cerca
+    await rec.arrastrar(medio + const Offset(0, 220), const Offset(0, -430), n: 45);
+    await rec.esperarRed(segundos: 3, minimo: 1);
+    await rec.cuadrosVivos(10);
+    await rec.guardarFoto('7-ficha-cerca');
+    await rec.quieto(2.5);
+    // Hasta las tiendas online
+    for (var i = 0; i < 12 && find.text('Tiendas online').evaluate().isEmpty; i++) {
+      await rec.arrastrar(medio + const Offset(0, 240), const Offset(0, -480), n: 14, asentar: 2);
     }
-    rec.anotar('lista de la ficha: ${lista.evaluate().length}');
+    for (var i = 0; i < 6; i++) {
+      final t = find.text('Tiendas online');
+      if (t.evaluate().isEmpty) break;
+      final y = tester.getCenter(t.first).dy;
+      if (y < 200) break;
+      await rec.arrastrar(medio + const Offset(0, 240), Offset(0, -(y - 120).clamp(60.0, 480.0)), n: 24, asentar: 4);
+    }
+    await rec.esperarRed(segundos: 4, minimo: 1);
+    await rec.cuadrosVivos(12);
+    await rec.guardarFoto('8-ficha-online');
+    await rec.quieto(3);
+    await rec.arrastrar(medio + const Offset(0, 220), const Offset(0, -380), n: 40);
+    await rec.esperarRed(segundos: 3, minimo: 1);
+    await rec.cuadrosVivos(10);
+    await rec.guardarFoto('9-ficha-online-2');
+    await rec.quieto(2.5);
     rec.escena('fin');
     await rec.quieto(1.5);
 }
