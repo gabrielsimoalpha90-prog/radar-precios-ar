@@ -15,6 +15,10 @@ on:
         description: 'Mostrar pistas de API en la portada'
         type: boolean
         default: false
+      fotos:
+        description: 'Códigos de barras para probar la búsqueda de fotos (separados por coma)'
+        type: string
+        default: ''
       seguimiento:
         description: 'Probar también la relectura de precios por SKU (sin tocar la base)'
         type: boolean
@@ -40,3 +44,7 @@ jobs:
         env:
           TIENDAS: ${{ inputs.tiendas }}
         run: python ingest/tiendas.py --prueba "$TIENDAS"
+      - if: ${{ inputs.fotos != '' }}
+        env:
+          FOTOS: ${{ inputs.fotos }}
+        run: python tools/probar_fotos.py "$FOTOS"
