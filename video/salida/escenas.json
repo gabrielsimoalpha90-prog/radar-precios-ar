@@ -1,0 +1,36 @@
+{
+  "cuadros": 1898,
+  "fps": 30,
+  "escenas": [
+    {
+      "id": "inicio",
+      "cuadro": 8,
+      "segundo": 0.26666666666666666
+    },
+    {
+      "id": "categorias",
+      "cuadro": 353,
+      "segundo": 11.766666666666667
+    },
+    {
+      "id": "buscar",
+      "cuadro": 684,
+      "segundo": 22.8
+    },
+    {
+      "id": "online",
+      "cuadro": 1019,
+      "segundo": 33.96666666666667
+    },
+    {
+      "id": "ficha",
+      "cuadro": 1282,
+      "segundo": 42.733333333333334
+    },
+    {
+      "id": "fin",
+      "cuadro": 1853,
+      "segundo": 61.766666666666666
+    }
+  ]
+}
