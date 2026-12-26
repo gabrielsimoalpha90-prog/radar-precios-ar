@@ -480,6 +480,9 @@ final tiendasProvider = FutureProvider<List<Tienda>>((ref) async {
   }
 });
 
+/// Cómo se muestran los productos en búsquedas y categorías: cuadrícula con fotos grandes o lista.
+final vistaGrillaProvider = StateProvider<bool>((ref) => ref.watch(almacenProvider).vistaGrilla());
+
 final tiendasExperimentalesProvider = StateProvider<bool>((ref) => ref.watch(almacenProvider).tiendasExperimentales());
 
 /// Tiendas que se consultan desde el celular.

@@ -47,6 +47,19 @@ jobs:
         working-directory: app
         run: flutter test
 
+      - name: Capturas de pantalla (solo al correrlo a mano)
+        if: github.event_name == 'workflow_dispatch'
+        working-directory: app
+        run: |
+          mkdir -p ../capturas
+          CAPTURAS="$PWD/../capturas" flutter test test/capturas_test.dart
+
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: capturas
+          path: capturas/
+
   scripts:
     runs-on: ubuntu-latest
     timeout-minutes: 10

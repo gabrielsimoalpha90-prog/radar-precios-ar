@@ -196,6 +196,7 @@ class _BuscarScreenState extends ConsumerState<BuscarScreen> {
             icon: const Icon(Icons.qr_code_scanner),
             onPressed: () => abrirEscaner(context),
           ),
+          if (_modo == 'cerca') const BotonVista(),
           const BotonMiLista(),
         ],
       ),
@@ -288,22 +289,11 @@ class _BuscarScreenState extends ConsumerState<BuscarScreen> {
         mensaje: 'No encontramos "$_consulta" en los precios oficiales. Probá con menos palabras o con la marca.',
       );
     }
-    return ListView.builder(
+    return ListaProductos(
+      productos: _resultados,
+      hayMas: _hayMas,
       controller: _scroll,
-      padding: EdgeInsets.only(bottom: 24 + MediaQuery.paddingOf(context).bottom),
-      itemCount: _resultados.length + (_hayMas ? 1 : 0),
-      itemBuilder: (_, i) {
-        if (i >= _resultados.length) {
-          return const Padding(
-            padding: EdgeInsets.all(16),
-            child: Center(child: CircularProgressIndicator()),
-          );
-        }
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-          child: TarjetaProducto(producto: _resultados[i]),
-        );
-      },
+      margenInferior: 24 + MediaQuery.paddingOf(context).bottom,
     );
   }
 

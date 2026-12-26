@@ -174,6 +174,7 @@ class _CategoriaProductosScreenState extends ConsumerState<CategoriaProductosScr
               irABuscar(ref);
             },
           ),
+          const BotonVista(),
           const BotonMiLista(),
         ],
       ),
@@ -213,20 +214,7 @@ class _CategoriaProductosScreenState extends ConsumerState<CategoriaProductosScr
                   )
                 : RefreshIndicator(
                     onRefresh: () => _cargar(reiniciar: true),
-                    child: ListView.builder(
-                      controller: _scroll,
-                      padding: const EdgeInsets.only(bottom: 24),
-                      itemCount: _items.length + (_hayMas ? 1 : 0),
-                      itemBuilder: (_, i) => i >= _items.length
-                          ? const Padding(
-                              padding: EdgeInsets.all(16),
-                              child: Center(child: CircularProgressIndicator()),
-                            )
-                          : Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                              child: TarjetaProducto(producto: _items[i]),
-                            ),
-                    ),
+                    child: ListaProductos(productos: _items, hayMas: _hayMas, controller: _scroll),
                   ),
           ),
         ],

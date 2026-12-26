@@ -13,13 +13,20 @@ barras (EAN) en dos lugares:
    tienen el producto.
 
 Los que no tienen foto quedan marcados como revisados y se vuelven a consultar a los 30 días.
+
+El código de barras se prueba tal cual y sin los ceros de adelante: la base SEPA guarda muchos
+códigos cortos (UPC) completados con ceros ("0040008650593") y las tiendas los tienen sin ellos
+("40008650593"). Se revisan varios productos a la vez (HILOS_FOTOS), sin pasar el ritmo por tienda
+ni el límite de Open Food Facts.
 """
 from __future__ import annotations
 
 import json
 import os
 import sys
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import requests
 
@@ -31,6 +38,36 @@ LIMITE = int(os.environ.get("LIMITE_IMAGENES", "5000"))  # la corrida corta ante
 PAUSA = float(os.environ.get("PAUSA_OFF", "0.75"))  # ~80 consultas por minuto (límite de OFF: 100)
 PAUSA_TIENDA = float(os.environ.get("PAUSA_TIENDA", "0.25"))  # unas 3 consultas por segundo a cada tienda
 TIEMPO_MAX = float(os.environ.get("TIEMPO_MAX_MIN", "22")) * 60  # corta antes del límite del workflow
+HILOS = int(os.environ.get("HILOS_FOTOS", "3"))  # productos revisados a la vez
+
+
+class Ritmo:
+    """Separación mínima entre consultas a un mismo sitio, compartida entre hilos."""
+
+    def __init__(self, segundos: float):
+        self.segundos, self._lock, self._proxima = segundos, threading.Lock(), 0.0
+
+    def esperar(self) -> None:
+        with self._lock:
+            ahora = time.monotonic()
+            espera = self._proxima - ahora
+            self._proxima = max(ahora, self._proxima) + self.segundos
+        if espera > 0:
+            time.sleep(espera)
+
+
+RITMO_OFF = Ritmo(PAUSA)
+RITMOS_TIENDA: dict[str, Ritmo] = {}
+
+
+def variantes(ean: str) -> list[str]:
+    """El código tal cual y sin ceros de adelante (las tiendas suelen guardar el UPC corto)."""
+    sin_ceros = ean.lstrip("0")
+    return [v for v in dict.fromkeys([ean, sin_ceros, sin_ceros.rjust(12, "0")]) if 8 <= len(v) <= 14]
+
+
+def mismo_codigo(a: str | None, b: str | None) -> bool:
+    return bool(a and b) and a.lstrip("0") == b.lstrip("0")
 
 # Supermercados con catálogo VTEX público, en orden de preferencia (el primero que tenga la foto).
 TIENDAS_FOTO = [
@@ -45,6 +82,7 @@ def foto(sesion: requests.Session, ean: str) -> str | None:
     """Foto de Open Food Facts por código de barras."""
     url = f"https://world.openfoodfacts.org/api/v2/product/{ean}.json"
     for intento in range(3):
+        RITMO_OFF.esperar()
         try:
             r = sesion.get(url, params={"fields": "image_front_url,image_url,image_front_small_url"}, timeout=20)
             if r.status_code == 404:
@@ -66,25 +104,28 @@ def foto(sesion: requests.Session, ean: str) -> str | None:
 
 def foto_en_tienda(sesion: requests.Session, dominio: str, ean: str) -> str | None:
     """Foto del producto con ese código de barras en el catálogo público de una tienda VTEX."""
-    try:
-        r = sesion.get(f"https://{dominio}/api/catalog_system/pub/products/search",
-                       params={"fq": f"alternateIds_Ean:{ean}"}, timeout=12)
-        if r.status_code not in (200, 206):
-            return None
-        productos = r.json() or []
-    except (requests.RequestException, ValueError):
-        return None
-    if not isinstance(productos, list):
-        return None
-    for p in productos:
-        for it in (p.get("items") or []) if isinstance(p, dict) else []:
-            # Solo si el código coincide: algunas tiendas devuelven parecidos.
-            if ean_valido(it.get("ean")) != ean:
+    ritmo = RITMOS_TIENDA.setdefault(dominio, Ritmo(PAUSA_TIENDA))
+    for codigo in variantes(ean):
+        ritmo.esperar()
+        try:
+            r = sesion.get(f"https://{dominio}/api/catalog_system/pub/products/search",
+                           params={"fq": f"alternateIds_Ean:{codigo}"}, timeout=12)
+            if r.status_code not in (200, 206):
                 continue
-            for img in it.get("images") or []:
-                url = imagen_chica(img.get("imageUrl")) if isinstance(img, dict) else None
-                if url:
-                    return url
+            productos = r.json() or []
+        except (requests.RequestException, ValueError):
+            continue
+        if not isinstance(productos, list):
+            continue
+        for p in productos:
+            for it in (p.get("items") or []) if isinstance(p, dict) else []:
+                # Solo si el código coincide: algunas tiendas devuelven parecidos.
+                if not mismo_codigo(ean_valido(it.get("ean")), ean):
+                    continue
+                for img in it.get("images") or []:
+                    url = imagen_chica(img.get("imageUrl")) if isinstance(img, dict) else None
+                    if url:
+                        return url
     return None
 
 
@@ -107,43 +148,63 @@ def guardar(con, lote: list[dict]) -> int:
         return cur.fetchone()[0]
 
 
+_local = threading.local()
+
+
+def _sesiones() -> tuple[requests.Session, requests.Session]:
+    if not hasattr(_local, "tiendas"):
+        _local.tiendas = requests.Session()
+        _local.tiendas.headers.update({"User-Agent": UA, "Accept": "application/json"})
+        _local.off = requests.Session()
+        _local.off.headers["User-Agent"] = USER_AGENT
+    return _local.tiendas, _local.off
+
+
+def revisar(pid: int, ean: str, limite: float) -> dict | None:
+    """Busca la foto de un producto. None si se terminó el tiempo (queda para la próxima corrida)."""
+    if time.time() > limite:
+        return None
+    tiendas, off = _sesiones()
+    item: dict = {"producto_id": pid, "imagen_url": None}
+    encontrada = foto_tiendas(tiendas, ean)
+    if encontrada:
+        item["imagen_url"], item["fuente"] = encontrada
+    else:
+        url = foto(off, ean)
+        if url:
+            item["imagen_url"], item["fuente"] = url, "Open Food Facts (CC BY-SA)"
+    return item
+
+
 def main() -> int:
     con = conectar()
     con.autocommit = True
     with con.cursor() as cur:
         cur.execute("select producto_id, ean from ingesta.productos_sin_imagen(%s)", (LIMITE,))
         pendientes = cur.fetchall()
-    log(f"Productos sin foto a revisar: {len(pendientes)}")
-    sesion_off = requests.Session()
-    sesion_off.headers["User-Agent"] = USER_AGENT
-    sesion_tiendas = requests.Session()
-    sesion_tiendas.headers.update({"User-Agent": UA, "Accept": "application/json"})
+    log(f"Productos sin foto a revisar: {len(pendientes)} ({HILOS} a la vez)")
 
     lote: list[dict] = []
     de_tiendas, de_off, guardadas, revisados = 0, 0, 0, 0
-    inicio = time.time()
-    for i, (pid, ean) in enumerate(pendientes, 1):
-        if time.time() - inicio > TIEMPO_MAX:
-            log("Se alcanzó el tiempo máximo: el resto queda para la próxima corrida.")
-            break
-        item: dict = {"producto_id": pid, "imagen_url": None}
-        encontrada = foto_tiendas(sesion_tiendas, ean)
-        time.sleep(PAUSA_TIENDA)
-        if encontrada:
-            item["imagen_url"], item["fuente"] = encontrada
-            de_tiendas += 1
-        else:
-            url = foto(sesion_off, ean)
-            if url:
-                item["imagen_url"] = url
+    limite = time.time() + TIEMPO_MAX
+    with ThreadPoolExecutor(max_workers=max(1, HILOS)) as ex:
+        for item in ex.map(lambda pe: revisar(pe[0], pe[1], limite), pendientes):
+            if item is None:
+                continue  # sin tiempo: ni se marca como revisado
+            if item.get("fuente", "").startswith("Open Food Facts"):
+                item.pop("fuente")
                 de_off += 1
-            time.sleep(PAUSA)  # la pausa es por Open Food Facts
-        lote.append(item)
-        revisados = i
-        if len(lote) >= 50:
-            guardadas += guardar(con, lote)
-            lote = []
-            log(f"  {i}/{len(pendientes)} revisados: {de_tiendas} fotos de tiendas, {de_off} de Open Food Facts")
+            elif item["imagen_url"]:
+                de_tiendas += 1
+            lote.append(item)
+            revisados += 1
+            if len(lote) >= 50:
+                guardadas += guardar(con, lote)
+                lote = []
+                log(f"  {revisados}/{len(pendientes)} revisados: {de_tiendas} fotos de tiendas, "
+                    f"{de_off} de Open Food Facts")
+    if revisados < len(pendientes):
+        log("Se alcanzó el tiempo máximo: el resto queda para la próxima corrida.")
     if lote:
         guardadas += guardar(con, lote)
     con.close()

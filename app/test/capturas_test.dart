@@ -18,7 +18,9 @@ Future<void> _fuentes() async {
   await inter.load();
   final iconos = FontLoader('MaterialIcons')
     ..addFont(Future.value(ByteData.sublistView(
-        File('/opt/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf').readAsBytesSync())));
+        File('${Platform.environment['FLUTTER_ROOT'] ?? '/opt/flutter'}/bin/cache/artifacts/material_fonts/'
+                'MaterialIcons-Regular.otf')
+            .readAsBytesSync())));
   await iconos.load();
 }
 
@@ -32,6 +34,14 @@ Future<void> _guardar(WidgetTester tester, String nombre) async {
   });
 }
 
+/// Deja que las fotos lleguen por internet (las capturas se ven con las fotos reales).
+Future<void> _fotos(WidgetTester tester) async {
+  for (var i = 0; i < 3; i++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(seconds: 2)));
+    await flujo.esperar(tester, 400);
+  }
+}
+
 void main() {
   final carpeta = Platform.environment['CAPTURAS'];
   testWidgets('capturas', (tester) async {
@@ -39,13 +49,16 @@ void main() {
     tester.view.physicalSize = const Size(390 * 2, 844 * 2);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
+    HttpOverrides.global = null; // fotos reales desde internet
     final app = await flujo.appDePrueba();
     await tester.pumpWidget(RepaintBoundary(key: const ValueKey('captura'), child: app));
     await flujo.esperar(tester, 900);
+    await _fotos(tester);
     await _guardar(tester, '1-inicio');
 
     await tester.tap(find.text('Ver todas').first);
     await flujo.esperar(tester, 900);
+    await _fotos(tester);
     await _guardar(tester, '2-gangas');
     await tester.tap(find.byType(BackButton));
     await flujo.esperar(tester);
@@ -58,6 +71,17 @@ void main() {
     await flujo.esperar(tester, 1200);
     FocusManager.instance.primaryFocus?.unfocus();
     await flujo.esperar(tester, 600);
+    await _fotos(tester);
     await _guardar(tester, '3-tiendas-online');
+
+    await tester.tap(find.text('Cerca (góndola)'));
+    await flujo.esperar(tester, 900);
+    await _fotos(tester);
+    await _guardar(tester, '4-buscar-con-fotos');
+
+    await tester.tap(find.text('Yerba').first);
+    await flujo.esperar(tester, 900);
+    await _fotos(tester);
+    await _guardar(tester, '5-ficha-producto');
   }, skip: carpeta == null);
 }

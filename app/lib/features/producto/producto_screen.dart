@@ -157,38 +157,36 @@ class _ProductoScreenState extends ConsumerState<ProductoScreen> {
       child: ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: [
+          _FotoGrande(
+            url: imagen,
+            ean: p.ean,
+            respaldos: [for (final o in f?.online ?? const <PrecioOnline>[]) if (o.imagenUrl != null) o.imagenUrl!],
+            icono: iconoCategoria(f?.categoria?.icono),
+            titulo: p.nombre,
+          ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-            child: Row(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ImagenProducto(url: imagen, tamano: 96, icono: iconoCategoria(f?.categoria?.icono)),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(p.nombre, style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800, height: 1.15)),
-                      const SizedBox(height: 4),
-                      if (p.subtitulo.isNotEmpty) Text(p.subtitulo, style: t.bodyMedium),
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
-                        children: [
-                          if (p.ean != null) ChipInfo(texto: 'EAN ${p.ean}', icono: Icons.qr_code_2),
-                          if (f?.categoria != null)
-                            ChipInfo(texto: f!.categoria!.nombre, icono: iconoCategoria(f.categoria!.icono)),
-                        ],
-                      ),
-                      if (imagen != null && (p.imagenUrl == null || p.imagenUrl!.isEmpty))
-                        Padding(
-                          padding: const EdgeInsets.only(top: 6),
-                          child: Text('Foto: Open Food Facts (CC BY-SA)', style: t.labelSmall),
-                        ),
-                    ],
-                  ),
+                Text(p.nombre, style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800, height: 1.15)),
+                const SizedBox(height: 4),
+                if (p.subtitulo.isNotEmpty) Text(p.subtitulo, style: t.bodyMedium),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    if (p.ean != null) ChipInfo(texto: 'EAN ${p.ean}', icono: Icons.qr_code_2),
+                    if (f?.categoria != null)
+                      ChipInfo(texto: f!.categoria!.nombre, icono: iconoCategoria(f.categoria!.icono)),
+                  ],
                 ),
+                if (imagen != null && (p.imagenUrl == null || p.imagenUrl!.isEmpty))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text('Foto: Open Food Facts (CC BY-SA)', style: t.labelSmall),
+                  ),
               ],
             ),
           ),
@@ -688,7 +686,7 @@ class _FilaOnline extends StatelessWidget {
   Widget build(BuildContext context) {
     final url = EnlacesCompra.deUrl(o.url);
     return ListTile(
-      leading: ImagenProducto(url: o.imagenUrl, tamano: 44),
+      leading: ImagenProducto(url: o.imagenUrl, tamano: 56),
       title: Text(o.titulo, maxLines: 2, overflow: TextOverflow.ellipsis),
       subtitle: Text(
         [
@@ -714,6 +712,80 @@ class _FilaOnline extends StatelessWidget {
         ],
       ),
       onTap: url == null ? null : () => launchUrl(url, mode: LaunchMode.externalApplication),
+    );
+  }
+}
+
+/// Foto del producto a todo el ancho. Al tocarla se abre en pantalla completa con zoom.
+class _FotoGrande extends StatelessWidget {
+  const _FotoGrande({required this.url, required this.ean, required this.respaldos, required this.icono, required this.titulo});
+
+  final String? url;
+  final String? ean;
+  final List<String> respaldos;
+  final IconData icono;
+  final String titulo;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final ampliable = [url, ...respaldos].whereType<String>().where((u) => u.startsWith('https://')).firstOrNull;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+      child: LayoutBuilder(
+        builder: (context, c) {
+          final lado = (c.maxWidth - 24).clamp(120.0, 300.0);
+          return Material(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(24),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: ampliable == null ? null : () => _abrirVisor(context, ampliable),
+              child: Stack(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Center(
+                      child: ImagenProducto(url: url, respaldos: respaldos, ean: ean, tamano: lado, icono: icono),
+                    ),
+                  ),
+                  if (ampliable != null)
+                    Positioned(
+                      right: 10,
+                      bottom: 10,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(color: cs.surface.withValues(alpha: 0.85), shape: BoxShape.circle),
+                        child: const Padding(padding: EdgeInsets.all(6), child: Icon(Icons.zoom_in, size: 20)),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  void _abrirVisor(BuildContext context, String foto) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => Scaffold(
+          backgroundColor: Colors.white,
+          appBar: AppBar(title: Text(titulo, maxLines: 1, overflow: TextOverflow.ellipsis)),
+          body: InteractiveViewer(
+            maxScale: 5,
+            child: Center(
+              child: Image.network(
+                foto,
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => Icon(icono, size: 96),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

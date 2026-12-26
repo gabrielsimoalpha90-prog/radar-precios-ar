@@ -20,6 +20,7 @@ class AlmacenLocal {
   static const _kCondicionales = 'condicionales_v1';
   static const _kBusquedas = 'busquedas_v1';
   static const _kOnboarding = 'onboarding_v1';
+  static const _kVistaGrilla = 'vista_grilla_v1';
 
   // ---- Favoritos ------------------------------------------------------------
   Map<int, ProductoResumen> favoritos() {
@@ -128,4 +129,8 @@ class AlmacenLocal {
   /// 'cerca' (precios oficiales de góndola) o 'online' (tiendas online).
   String modoBusqueda() => _prefs.getString(_kModoBusqueda) ?? 'cerca';
   Future<void> guardarModoBusqueda(String m) => _prefs.setString(_kModoBusqueda, m);
+
+  /// Resultados en cuadrícula con fotos grandes (true) o en lista (false).
+  bool vistaGrilla() => _prefs.getBool(_kVistaGrilla) ?? true;
+  Future<void> guardarVistaGrilla(bool v) => _prefs.setBool(_kVistaGrilla, v);
 }
