@@ -406,15 +406,28 @@ Future<void> _recorrido(WidgetTester tester, _Grabador rec) async {
     await rec.tocar(find.text('Cerca (góndola)'), despues: 10);
     await rec.esperarRed(segundos: 8, minimo: 2);
     await rec.cuadrosVivos(10);
-    // Bajar con el dedo hasta que se vea la yerba elegida.
-    for (var i = 0; i < 4; i++) {
-      final f = _tarjetaConFoto().first;
-      final r = tester.getRect(f);
-      if (r.top > 120 && r.bottom < 640) break;
-      await rec.arrastrar(medio + const Offset(0, 180), Offset(0, -(r.center.dy - 360).clamp(120.0, 380.0)), n: 30);
+    // Bajar con el dedo hasta que se vea la yerba elegida (las tarjetas se construyen al aparecer).
+    Finder elegida() => find.byWidgetPredicate(
+      (w) =>
+          (w is TarjetaProductoGrilla && w.producto.id == 42244) || (w is TarjetaProducto && w.producto.id == 42244),
+    );
+    for (var i = 0; i < 8; i++) {
+      final f = elegida();
+      if (f.evaluate().isNotEmpty) {
+        final r = tester.getRect(f.first);
+        if (r.top > 150 && r.bottom < 640) break;
+        if (r.top <= 150) {
+          await rec.arrastrar(medio + const Offset(0, -60), Offset(0, (250 - r.top).clamp(80.0, 380.0)), n: 26);
+        } else {
+          await rec.arrastrar(medio + const Offset(0, 180), Offset(0, -(r.bottom - 560).clamp(80.0, 380.0)), n: 26);
+        }
+      } else {
+        await rec.arrastrar(medio + const Offset(0, 180), const Offset(0, -340), n: 26);
+      }
       await rec.esperarRed(segundos: 3, minimo: 1);
       await rec.cuadrosVivos(6);
     }
+    rec.anotar('yerba elegida a la vista: ${elegida().evaluate().isNotEmpty}');
     await rec.quieto(0.8);
     await rec.tocar(_tarjetaConFoto(), despues: 2);
     await rec.esperarRed(segundos: 20, minimo: 8);
