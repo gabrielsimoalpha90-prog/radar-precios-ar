@@ -54,6 +54,10 @@ jobs:
           mkdir -p ../capturas
           CAPTURAS="$PWD/../capturas" flutter test test/capturas_test.dart
 
+      - name: Capturas en el registro (para revisarlas sin bajar el artefacto)
+        if: always() && github.event_name == 'workflow_dispatch'
+        run: for f in capturas/*.png; do echo "CAPTURA $(basename "$f") $(base64 -w0 "$f")"; done
+
       - uses: actions/upload-artifact@v4
         if: always() && github.event_name == 'workflow_dispatch'
         with:
