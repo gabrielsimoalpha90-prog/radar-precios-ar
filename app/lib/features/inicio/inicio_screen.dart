@@ -120,7 +120,7 @@ class _Encabezado extends StatelessWidget {
           ),
           borderRadius: BorderRadius.circular(24),
           boxShadow: [
-            BoxShadow(color: RadarColors.navy.withValues(alpha: 0.25), blurRadius: 18, offset: const Offset(0, 8)),
+            BoxShadow(color: RadarColors.navy.withValues(alpha: 0.16), blurRadius: 14, offset: const Offset(0, 6)),
           ],
         ),
         child: Row(
