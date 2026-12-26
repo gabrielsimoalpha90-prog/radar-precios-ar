@@ -373,11 +373,15 @@ def main() -> int:
         tiendas = [dict(zip(("id", "nombre", "plataforma", "dominio", "rubros"), r)) for r in cur.fetchall()]
     con.commit()
     conocidos: dict[str, list[tuple[str, str]]] = {}
-    with con.cursor() as cur:
-        cur.execute("select tienda_id, sku, url from ingesta.skus_a_seguir(%s)", (MAX_SEGUIMIENTO,))
-        for tid, sku, url in cur.fetchall():
-            conocidos.setdefault(tid, []).append((sku, url))
-    con.commit()
+    try:
+        with con.cursor() as cur:
+            cur.execute("select tienda_id, sku, url from ingesta.skus_a_seguir(%s)", (MAX_SEGUIMIENTO,))
+            for tid, sku, url in cur.fetchall():
+                conocidos.setdefault(tid, []).append((sku, url))
+        con.commit()
+    except Exception as e:  # noqa: BLE001 — sin la migración 20261226000100 se lee solo la muestra
+        con.rollback()
+        log(f"Sin seguimiento por SKU ({str(e).splitlines()[0][:120]})")
     log(f"{len(tiendas)} tiendas para leer, {sum(map(len, conocidos.values()))} productos para seguir")
 
     total, fallidas = 0, []
