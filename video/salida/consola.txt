@@ -60,17 +60,16 @@ ERROR>>> A RenderFlex overflowed by 99 pixels on the bottom.
 RECORRIDO [25.27s] red: fotos en memoria 23, vivas 18, pendientes 5, ImagenProducto 4
 RECORRIDO [30.73s] red: fotos en memoria 30, vivas 20, pendientes 0, ImagenProducto 4
 RECORRIDO [33.97s] ESCENA online
-RECORRIDO [34.70s] red: fotos en memoria 30, vivas 13, pendientes 0, ImagenProducto 0
+RECORRIDO [34.70s] red: fotos en memoria 30, vivas 17, pendientes 4, ImagenProducto 3
 RECORRIDO [40.33s] red: fotos en memoria 36, vivas 19, pendientes 0, ImagenProducto 4
 RECORRIDO [42.73s] ESCENA ficha
 ERROR>>> A RenderFlex overflowed by 99 pixels on the bottom.
 RECORRIDO [43.47s] red: fotos en memoria 36, vivas 18, pendientes 0, ImagenProducto 4
-RECORRIDO [44.47s] red: fotos en memoria 37, vivas 19, pendientes 0, ImagenProducto 5
-RECORRIDO [50.43s] red: fotos en memoria 37, vivas 1, pendientes 0, ImagenProducto 0
-RECORRIDO [54.93s] red: fotos en memoria 37, vivas 0, pendientes 0, ImagenProducto 0
-RECORRIDO [59.43s] red: fotos en memoria 37, vivas 0, pendientes 0, ImagenProducto 0
-RECORRIDO [61.77s] lista de la ficha: 1
-RECORRIDO [61.77s] ESCENA fin
+RECORRIDO [45.07s] red: fotos en memoria 37, vivas 19, pendientes 0, ImagenProducto 5
+RECORRIDO [51.03s] red: fotos en memoria 37, vivas 1, pendientes 0, ImagenProducto 0
+RECORRIDO [56.40s] red: fotos en memoria 42, vivas 5, pendientes 0, ImagenProducto 6
+RECORRIDO [61.80s] red: fotos en memoria 42, vivas 5, pendientes 0, ImagenProducto 5
+RECORRIDO [64.63s] ESCENA fin
 ::endgroup::
 
 🎉 1 test passed.

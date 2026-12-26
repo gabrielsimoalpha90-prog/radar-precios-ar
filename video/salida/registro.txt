@@ -11,13 +11,12 @@
 [25.27s] red: fotos en memoria 23, vivas 18, pendientes 5, ImagenProducto 4
 [30.73s] red: fotos en memoria 30, vivas 20, pendientes 0, ImagenProducto 4
 [33.97s] ESCENA online
-[34.70s] red: fotos en memoria 30, vivas 13, pendientes 0, ImagenProducto 0
+[34.70s] red: fotos en memoria 30, vivas 17, pendientes 4, ImagenProducto 3
 [40.33s] red: fotos en memoria 36, vivas 19, pendientes 0, ImagenProducto 4
 [42.73s] ESCENA ficha
 [43.47s] red: fotos en memoria 36, vivas 18, pendientes 0, ImagenProducto 4
-[44.47s] red: fotos en memoria 37, vivas 19, pendientes 0, ImagenProducto 5
-[50.43s] red: fotos en memoria 37, vivas 1, pendientes 0, ImagenProducto 0
-[54.93s] red: fotos en memoria 37, vivas 0, pendientes 0, ImagenProducto 0
-[59.43s] red: fotos en memoria 37, vivas 0, pendientes 0, ImagenProducto 0
-[61.77s] lista de la ficha: 1
-[61.77s] ESCENA fin
+[45.07s] red: fotos en memoria 37, vivas 19, pendientes 0, ImagenProducto 5
+[51.03s] red: fotos en memoria 37, vivas 1, pendientes 0, ImagenProducto 0
+[56.40s] red: fotos en memoria 42, vivas 5, pendientes 0, ImagenProducto 6
+[61.80s] red: fotos en memoria 42, vivas 5, pendientes 0, ImagenProducto 5
+[64.63s] ESCENA fin
