@@ -32,7 +32,7 @@ class InicioScreen extends ConsumerWidget {
       body: SafeArea(
         bottom: false,
         child: RefreshIndicator(
-          edgeOffset: 120,
+          edgeOffset: 150,
           onRefresh: () async {
             ref.read(apiProvider).limpiarCache();
             ref.invalidate(estadoDatosProvider);
@@ -102,51 +102,85 @@ class InicioScreen extends ConsumerWidget {
   }
 }
 
-/// Marca y accesos rápidos de la parte de arriba (título grande al estilo iOS).
+/// Marca en una franja azul con el lema y accesos rápidos (escáner y lista).
 class _Encabezado extends StatelessWidget {
   const _Encabezado();
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 10, 8, 4),
-      child: Row(
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [RadarColors.navySoft, RadarColors.navyDeep],
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(16, 14, 6, 14),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [RadarColors.navySoft, RadarColors.navyDeep],
+          ),
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: [
+            BoxShadow(color: RadarColors.navy.withValues(alpha: 0.25), blurRadius: 18, offset: const Offset(0, 8)),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: RadarColors.lime.withValues(alpha: 0.35)),
               ),
-              borderRadius: BorderRadius.circular(11),
-              boxShadow: [
-                BoxShadow(color: RadarColors.navy.withValues(alpha: 0.22), blurRadius: 8, offset: const Offset(0, 3)),
-              ],
+              child: const Icon(Icons.radar, color: RadarColors.lime, size: 26),
             ),
-            child: const Icon(Icons.radar, color: RadarColors.lime, size: 22),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                'Radar de Precios',
-                style: TextStyle(fontSize: 27, fontWeight: FontWeight.w800, letterSpacing: -0.8, color: cs.onSurface),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Radar de Precios',
+                      style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: -0.7, color: Colors.white),
+                    ),
+                  ),
+                  SizedBox(height: 1),
+                  Text(
+                    'Encontrá. Compará. Ahorrá.',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: RadarColors.lime),
+                  ),
+                ],
               ),
             ),
-          ),
-          IconButton(
-            tooltip: 'Escanear código de barras',
-            icon: Icon(Icons.qr_code_scanner, color: cs.primary),
-            onPressed: () => abrirEscaner(context),
-          ),
-          const BotonMiLista(),
-        ],
+            IconTheme(
+              data: const IconThemeData(color: Colors.white),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: 'Escanear código de barras',
+                    icon: const Icon(Icons.qr_code_scanner, color: Colors.white),
+                    onPressed: () => abrirEscaner(context),
+                  ),
+                  Theme(
+                    data: Theme.of(context).copyWith(
+                      iconTheme: const IconThemeData(color: Colors.white),
+                      iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(foregroundColor: Colors.white)),
+                      colorScheme: Theme.of(context).colorScheme.copyWith(primary: Colors.white),
+                    ),
+                    child: const BotonMiLista(),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

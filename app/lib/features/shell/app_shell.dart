@@ -186,7 +186,7 @@ class BarraPestanas extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: SizedBox(
-          height: 54,
+          height: 58,
           child: Row(
             children: [
               for (var i = 0; i < items.length; i++)
@@ -205,13 +205,22 @@ class BarraPestanas extends StatelessWidget {
                           Badge(
                             isLabelVisible: items[i].insignia > 0,
                             label: Text('${items[i].insignia}'),
-                            child: AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 180),
-                              child: Icon(
-                                i == actual ? items[i].iconoActivo : items[i].icono,
-                                key: ValueKey(i == actual),
-                                size: 25,
-                                color: i == actual ? cs.primary : cs.onSurface.withValues(alpha: 0.45),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 220),
+                              curve: Curves.easeOutCubic,
+                              padding: EdgeInsets.symmetric(horizontal: i == actual ? 16 : 10, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: i == actual ? cs.primary.withValues(alpha: 0.12) : Colors.transparent,
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 180),
+                                child: Icon(
+                                  i == actual ? items[i].iconoActivo : items[i].icono,
+                                  key: ValueKey(i == actual),
+                                  size: 23,
+                                  color: i == actual ? cs.primary : cs.onSurface.withValues(alpha: 0.45),
+                                ),
                               ),
                             ),
                           ),

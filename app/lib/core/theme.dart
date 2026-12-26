@@ -144,13 +144,14 @@ class RadarTheme {
       ),
       cardTheme: CardThemeData(
         color: scheme.surface,
-        elevation: 0,
+        elevation: oscuro ? 0 : 1.5,
+        shadowColor: Colors.black.withValues(alpha: 0.35),
         margin: EdgeInsets.zero,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(20),
           side: BorderSide(
-            color: oscuro ? Colors.white.withValues(alpha: 0.07) : Colors.black.withValues(alpha: 0.045),
+            color: oscuro ? Colors.white.withValues(alpha: 0.07) : Colors.black.withValues(alpha: 0.035),
           ),
         ),
       ),
@@ -197,16 +198,16 @@ class RadarTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: const Size(48, 48),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          textStyle: TextStyle(fontFamily: _fuente, fontWeight: FontWeight.w600, fontSize: 16, letterSpacing: -0.2),
+          minimumSize: const Size(48, 50),
+          shape: const StadiumBorder(),
+          textStyle: TextStyle(fontFamily: _fuente, fontWeight: FontWeight.w700, fontSize: 16, letterSpacing: -0.2),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          minimumSize: const Size(48, 48),
+          minimumSize: const Size(48, 50),
           side: BorderSide(color: linea),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          shape: const StadiumBorder(),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
@@ -228,11 +229,11 @@ class RadarTheme {
         backgroundColor: oscuro ? RadarColors.superficieOscura : Colors.white,
         surfaceTintColor: Colors.transparent,
         showDragHandle: true,
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       ),
       dialogTheme: DialogThemeData(
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       ),
       dividerTheme: DividerThemeData(color: linea, thickness: 0.5, space: 0.5),
       progressIndicatorTheme: ProgressIndicatorThemeData(color: scheme.primary),

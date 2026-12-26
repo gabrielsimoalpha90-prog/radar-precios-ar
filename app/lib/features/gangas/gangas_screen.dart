@@ -145,10 +145,20 @@ class TarjetaGanga extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Stack(
+              Expanded(
+                child: Stack(
                 children: [
-                  Center(
-                    child: ImagenProducto(url: g.imagenUrl, ean: g.ean, tamano: 110, icono: iconoRubro(g.rubro)),
+                  Positioned.fill(
+                    child: LayoutBuilder(
+                      builder: (_, c) => Center(
+                        child: ImagenProducto(
+                          url: g.imagenUrl,
+                          ean: g.ean,
+                          tamano: (c.maxWidth < c.maxHeight ? c.maxWidth : c.maxHeight).clamp(60.0, 170.0),
+                          icono: iconoRubro(g.rubro),
+                        ),
+                      ),
+                    ),
                   ),
                   Positioned(left: 0, top: 0, child: BadgeDescuento(g.porcentaje)),
                   if (ranking != null)
@@ -178,6 +188,7 @@ class TarjetaGanga extends StatelessWidget {
                     ),
                 ],
               ),
+              ),
               const SizedBox(height: 8),
               if (g.mejorDelRubro) ...[const BadgeMejorPrecio(chica: true), const SizedBox(height: 4)],
               Text(
@@ -193,7 +204,7 @@ class TarjetaGanga extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 11.5, color: cs.onSurface.withValues(alpha: 0.56)),
               ),
-              const Spacer(),
+              const SizedBox(height: 4),
               Text(
                 Formato.pesos(g.precioAnterior),
                 style: TextStyle(

@@ -86,13 +86,24 @@ class TarjetaOferta extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    ImagenProducto(url: o.imagenUrl, ean: o.ean, tamano: 60),
-                    const Spacer(),
-                    if (o.descuentoPct >= 1) BadgeDescuento(o.descuentoPct.round()),
-                  ],
+                Expanded(
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: LayoutBuilder(
+                          builder: (_, c) => Center(
+                            child: ImagenProducto(
+                              url: o.imagenUrl,
+                              ean: o.ean,
+                              tamano: (c.maxWidth < c.maxHeight ? c.maxWidth : c.maxHeight).clamp(56.0, 150.0),
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (o.descuentoPct >= 1)
+                        Positioned(right: 0, top: 0, child: BadgeDescuento(o.descuentoPct.round())),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -106,7 +117,7 @@ class TarjetaOferta extends StatelessWidget {
                     padding: const EdgeInsets.only(top: 2),
                     child: Text(donde, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall),
                   ),
-                const Spacer(),
+                const SizedBox(height: 6),
                 precios,
                 if (ahorroPesos >= 100) ...[
                   const SizedBox(height: 4),
